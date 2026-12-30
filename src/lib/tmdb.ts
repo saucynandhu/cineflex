@@ -9,6 +9,12 @@ import {
   MediaBase,
   Cast
 } from '../types/tmdb';
+import { dedupeMedia } from './media';
+
+export interface PagedMedia {
+  results: MediaBase[];
+  total_pages: number;
+}
 
 const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const USE_PROXY = import.meta.env.VITE_USE_PROXY === 'true';
@@ -111,8 +117,12 @@ api.interceptors.response.use(
 
 export const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/';
 
-export const getImageUrl = (path: string | null | undefined, size: 'w92' | 'w500' | 'original' = 'w500') => {
-  if (!path) return 'https://via.placeholder.com/500x750?text=No+Image';
+/** Returns an empty string when there is no image, so callers can show a fallback. */
+export const getImageUrl = (
+  path: string | null | undefined,
+  size: 'w92' | 'w185' | 'w342' | 'w500' | 'w1280' | 'original' = 'w500'
+) => {
+  if (!path) return '';
   return `${TMDB_IMAGE_BASE}${size}${path}`;
 };
 
@@ -136,12 +146,15 @@ export const getUpcoming = async (): Promise<MediaBase[]> => {
   return data.results;
 };
 
-export const getByGenre = async (type: 'movie' | 'tv', genreId: number): Promise<MediaBase[]> => {
+export const discoverByGenre = async (type: 'movie' | 'tv', genreId: number, page: number = 1): Promise<PagedMedia> => {
   const { data } = await api.get(`/discover/${type}`, {
-    params: { with_genres: genreId },
+    params: { with_genres: genreId, page },
   });
-  return data.results;
+  return { results: data.results, total_pages: data.total_pages };
 };
+
+export const getByGenre = async (type: 'movie' | 'tv', genreId: number): Promise<MediaBase[]> =>
+  (await discoverByGenre(type, genreId)).results;
 
 export const getDetails = async (type: 'movie' | 'tv', id: string | number): Promise<MediaDetails> => {
   const { data } = await api.get(`/${type}/${id}`, {
@@ -165,18 +178,30 @@ export const getEpisodes = async (tvId: string | number, seasonNumber: number): 
   return data.episodes;
 };
 
-export const searchMulti = async (query: string, page: number = 1): Promise<{results: MediaBase[], total_pages: number}> => {
-  const { data } = await api.get(`/search/multi`, {
-    params: { query, page },
-  });
-  return { results: data.results, total_pages: data.total_pages };
-};
+/** A person result from /search/multi, carrying the titles they are known for. */
+type MultiResult = MediaBase | { media_type: 'person'; known_for?: MediaBase[] };
 
-export const searchType = async (type: 'movie' | 'tv', query: string, page: number = 1): Promise<{results: MediaBase[], total_pages: number}> => {
-  const { data } = await api.get(`/search/${type}`, {
+/**
+ * Search movies and shows. Searching everything also matches people, who are
+ * replaced by the titles they are best known for.
+ */
+export const searchTitles = async (
+  query: string,
+  type: 'all' | 'movie' | 'tv' = 'all',
+  page: number = 1
+): Promise<PagedMedia> => {
+  const { data } = await api.get(`/search/${type === 'all' ? 'multi' : type}`, {
     params: { query, page },
   });
-  return { results: data.results, total_pages: data.total_pages };
+  const titles = (data.results as MultiResult[]).flatMap((item) =>
+    'known_for' in item || (item.media_type as string) === 'person'
+      ? (item as { known_for?: MediaBase[] }).known_for || []
+      : [item as MediaBase]
+  );
+  return {
+    results: dedupeMedia(titles.filter((item) => item.poster_path || item.backdrop_path)),
+    total_pages: data.total_pages,
+  };
 };
 
 export const getGenres = async (type: 'movie' | 'tv'): Promise<Genre[]> => {

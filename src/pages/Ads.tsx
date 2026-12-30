@@ -87,7 +87,7 @@ export default function Ads() {
                   { icon: <EyeOff size={18} />, title: "No DOM Access", desc: "We cannot see or remove ad elements inside the iframe." },
                   { icon: <Lock size={18} />, title: "No Click Interception", desc: "Popups are triggered by scripts we can't block." },
                   { icon: <ShieldAlert size={18} />, title: "Limited Sandboxing", desc: "Strict sandboxing often breaks video playback entirely." },
-                  { icon: <Zap size={18} />, title: "Network Privacy", desc: "We use proxy layers where possible to mask your IP." }
+                  { icon: <Zap size={18} />, title: "Direct Connection", desc: "The player connects straight to the provider, so it can see your IP address." }
                 ].map((item, idx) => (
                   <div key={idx} className="p-4 bg-white/5 border border-white/10 rounded-lg hover:border-blue-500/50 transition-colors">
                     <div className="text-blue-500 mb-2">{item.icon}</div>

@@ -1,157 +1,119 @@
-import { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Calendar, Plus, Check, X } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Calendar, Plus, Check, X, Play, Star } from 'lucide-react';
 import { getImageUrl } from '../lib/tmdb';
-import { useUserLists } from '../hooks/useUserLists';
-import { isUpcoming } from '../lib/utils';
-import { cn } from '../lib/utils';
-import { MediaCardItem, StoredMediaItem } from '../types/tmdb';
+import { useListToggle } from '../hooks/useListToggle';
+import { cn, isUpcoming } from '../lib/utils';
+import { getDetailPath, getMediaType, getTitle, getWatchPath, getYear, isStoredItem } from '../lib/media';
+import { MediaCardItem } from '../types/tmdb';
 
 interface MediaCardProps {
   item: MediaCardItem;
   type?: 'movie' | 'tv' | 'all';
   listType?: 'continue_watching' | 'watch_later' | 'watched';
-  onRemove?: (id: number, type: string) => void;
+  /** When set, the card shows a remove button. */
+  onRemove?: (id: number, type: 'movie' | 'tv') => void;
+  /** Fill the grid cell instead of using the fixed row width. */
+  fluid?: boolean;
 }
 
-/** Type-guard: does this item come from the Zustand store (camelCase fields)? */
-function isStoredItem(item: MediaCardItem): item is StoredMediaItem {
-  return 'tmdbId' in item && 'posterPath' in item;
-}
+export default function MediaCard({ item, type, listType, onRemove, fluid }: MediaCardProps) {
+  const mediaType = getMediaType(item, type === 'all' ? undefined : type);
+  const { inList, toggle } = useListToggle(item, mediaType);
+  const [imageState, setImageState] = useState<'loading' | 'loaded' | 'failed'>('loading');
 
-export default function MediaCard({ item, type, listType, onRemove }: MediaCardProps) {
-  const navigate = useNavigate();
-  const { toggleWatchLater, isInWatchLater, removeFromContinueWatching } = useUserLists();
-  
-  const mediaType = (type && type !== 'all') ? type : (isStoredItem(item) ? item.type : (item.media_type || (item.first_air_date ? 'tv' : 'movie')));
-  const id = Number(isStoredItem(item) ? item.tmdbId : item.id);
-  const title = item.title || item.name || '';
-  const releaseDate = isStoredItem(item) ? item.year : (item.release_date || item.first_air_date);
-  const upcoming = !isStoredItem(item) && isUpcoming(item.release_date || item.first_air_date);
-  const inList = isInWatchLater(id, mediaType);
+  const stored = isStoredItem(item);
+  const id = Number(stored ? item.tmdbId : item.id);
+  const title = getTitle(item);
+  const year = getYear(item);
+  const upcoming = !stored && isUpcoming(item.release_date || item.first_air_date);
+  const image = getImageUrl(stored ? item.backdropPath || item.posterPath : item.backdrop_path || item.poster_path);
 
-  const getWatchPath = useCallback(() => {
-    if (mediaType === 'tv') {
-      const season = isStoredItem(item) ? item.season : undefined;
-      const episode = isStoredItem(item) ? item.episode : undefined;
-      return `/watch/tv/${id}/${season || 1}/${episode || 1}`;
-    }
-    return `/watch/movie/${id}`;
-  }, [id, mediaType, item]);
+  const episodeLabel = stored && item.type === 'tv' && item.season && item.episode && listType !== 'watch_later'
+    ? `S${item.season} E${item.episode}${item.episodeName ? ` · ${item.episodeName}` : ''}`
+    : null;
 
-  const getDetailsPath = useCallback(() => `/${mediaType}/${id}`, [id, mediaType]);
-
-  const handleClick = () => {
-    if (upcoming) {
-      navigate(getDetailsPath());
-      return;
-    }
-    navigate(listType === 'continue_watching' ? getWatchPath() : getDetailsPath());
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    handleClick();
-  };
-
-  const handlePlayClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (upcoming) {
-      navigate(getDetailsPath());
-      return;
-    }
-    navigate(getWatchPath());
-  };
-
-  const handleToggleList = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    toggleWatchLater({
-      id: id,
-      tmdbId: id,
-      type: mediaType,
-      title: title,
-      posterPath: isStoredItem(item) ? item.posterPath : item.poster_path,
-      backdropPath: isStoredItem(item) ? item.backdropPath : item.backdrop_path,
-      year: (releaseDate || '').split('-')[0],
-      addedAt: Date.now()
-    });
-  };
-
-  const handleRemove = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (onRemove) {
-      onRemove(id, mediaType);
-    } else if (listType === 'continue_watching') {
-      removeFromContinueWatching(id, mediaType);
-    }
-  };
-
-  const backdropOrPoster = isStoredItem(item)
-    ? (item.backdropPath || item.posterPath)
-    : (item.backdrop_path || item.poster_path);
+  const detailPath = getDetailPath(mediaType, id);
+  const watchPath = getWatchPath(mediaType, id, (stored && item.season) || 1, (stored && item.episode) || 1);
+  const mainPath = listType === 'continue_watching' ? watchPath : detailPath;
 
   return (
-    <div
-      className="card"
-      onClick={handleClick}
-      onKeyDown={handleKeyDown}
-      role="button"
-      tabIndex={0}
-      aria-label={`Open ${title}`}
-    >
-      <div className="card__image-wrapper">
-        <img 
-          className="card__image" 
-          src={getImageUrl(backdropOrPoster, 'w500')}
-          alt={title}
-          loading="lazy"
-        />
+    <article className={cn('card', fluid && 'card--fluid')}>
+      <div className="card__media">
+        <Link to={mainPath} className="card__link">
+          {image && imageState !== 'failed' ? (
+            <img
+              className={cn('card__image', imageState === 'loaded' && 'is-loaded')}
+              src={image}
+              alt={title}
+              loading="lazy"
+              decoding="async"
+              onLoad={() => setImageState('loaded')}
+              onError={() => setImageState('failed')}
+            />
+          ) : (
+            <span className="card__fallback">{title}</span>
+          )}
+          <span className="card__shade" />
+        </Link>
 
         {upcoming && (
           <div className="card__upcoming-badge">
-            <Calendar size={10} />
+            <Calendar size={11} aria-hidden />
             Upcoming
           </div>
         )}
 
-        <div className="card__action-row">
-          <button 
+        <div className="card__actions">
+          <button
             type="button"
-            className={cn("card__action-btn", inList && "active")}
-            onClick={handleToggleList}
-            title={inList ? "Remove from List" : "Add to List"}
-            aria-label={inList ? "Remove from List" : "Add to List"}
+            className={cn('card__action-btn', inList && 'active')}
+            onClick={toggle}
+            title={inList ? 'Remove from My List' : 'Add to My List'}
+            aria-label={inList ? `Remove ${title} from My List` : `Add ${title} to My List`}
           >
             {inList ? <Check size={18} /> : <Plus size={18} />}
           </button>
-          {listType === 'continue_watching' && (
-            <button 
+          {onRemove && (
+            <button
               type="button"
               className="card__action-btn"
-              onClick={handleRemove}
-              title="Remove from Continue Watching"
-              aria-label="Remove from Continue Watching"
+              onClick={() => onRemove(id, mediaType)}
+              title="Remove from this row"
+              aria-label={`Remove ${title} from this row`}
             >
               <X size={18} />
             </button>
           )}
         </div>
-        
-        <div className="card__image-overlay">
-          <div className="card__overlay-left">
-            <span className="card__overlay-title">{title}</span>
-          </div>
-          <button 
-            type="button"
-            className="card__overlay-play" 
-            aria-label="Play"
-            onClick={handlePlayClick}
-          >
-            ▶
-          </button>
-        </div>
+
+        {!upcoming && (
+          <Link to={watchPath} className="card__play" aria-label={`Play ${title}`}>
+            <Play size={18} fill="currentColor" className="translate-x-px" />
+          </Link>
+        )}
       </div>
-    </div>
+
+      {/* Same destination as the image, so it is skipped by keyboard and screen readers */}
+      <Link to={mainPath} className="card__caption" tabIndex={-1} aria-hidden>
+        <p className="card__title">{title}</p>
+        <p className="card__meta">
+          {episodeLabel ? (
+            <span className="truncate">{episodeLabel}</span>
+          ) : (
+            <>
+              {year && <span>{year}</span>}
+              {!stored && !upcoming && item.vote_average > 0 && (
+                <span className="flex items-center gap-1">
+                  <Star size={11} fill="currentColor" />
+                  {item.vote_average.toFixed(1)}
+                </span>
+              )}
+              {!type || type === 'all' ? <span>{mediaType === 'tv' ? 'Series' : 'Movie'}</span> : null}
+            </>
+          )}
+        </p>
+      </Link>
+    </article>
   );
 }

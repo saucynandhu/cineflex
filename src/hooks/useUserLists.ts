@@ -15,6 +15,7 @@ export function useUserLists() {
     toggleWatchLater: store.toggleWatchLater,
     addToWatched: store.addToWatched,
     removeFromWatched: store.removeFromWatched,
+    setWatched: store.setWatched,
     isInWatchLater: store.isInWatchLater,
     isWatched: store.isWatched,
     // refreshLists is no longer needed with Zustand, but kept for compatibility

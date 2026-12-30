@@ -1,236 +1,169 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, ChevronLeft, ChevronRight, ListVideo } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import * as tmdb from '../lib/tmdb';
-import { SourceId, getEmbedUrl } from '../lib/sources';
+import { getDetailPath, getTitle, getWatchPath, getYear } from '../lib/media';
+import { SourceId, getEmbedUrl, loadPreferredSource, savePreferredSource } from '../lib/sources';
+import { isUpcoming } from '../lib/utils';
+import EpisodePicker from '../components/EpisodePicker';
 import SourceSwitcher from '../components/SourceSwitcher';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useSeasonEpisodes } from '../hooks/useSeasonEpisodes';
 import { useUserLists } from '../hooks/useUserLists';
-import { MediaDetails, Episode } from '../types/tmdb';
-import LoadingScreen from '../components/LoadingScreen';
+import { MediaDetails } from '../types/tmdb';
 
-interface WatchProps {
-  type: 'movie' | 'tv';
-}
+/** Some players never report that they loaded, so don't cover them for longer than this. */
+const LOADING_COVER_MS = 2500;
 
-export default function Watch({ type }: WatchProps) {
-  const { id, season, episode } = useParams();
+const BAR_BUTTON = 'flex h-10 items-center gap-1.5 rounded px-3 text-sm font-semibold transition-colors hover:bg-white/15 disabled:pointer-events-none disabled:opacity-30';
+
+export default function Watch({ type }: { type: 'movie' | 'tv' }) {
+  const { id = '', season: seasonParam, episode: episodeParam } = useParams();
+  const season = Number(seasonParam) || 1;
+  const episode = Number(episodeParam) || 1;
+  const isTv = type === 'tv';
+
   const navigate = useNavigate();
-  const [source, setSource] = useState<SourceId>('vidsrc_me');
-  const [mediaData, setMediaData] = useState<MediaDetails | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [isIframeLoading, setIsIframeLoading] = useState(true);
-  
-  // TV specific state
-  const [currentSeasonEpisodes, setCurrentSeasonEpisodes] = useState<Episode[]>([]);
-  const currentEpisodeData = currentSeasonEpisodes.find(ep => ep.episode_number === Number(episode));
+  const [source, setSource] = useState<SourceId>(loadPreferredSource);
+  const [media, setMedia] = useState<MediaDetails | null>(null);
+  const [covered, setCovered] = useState(true);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const closePicker = useCallback(() => setPickerOpen(false), []);
 
   const { addToContinueWatching, addToWatched, updateContinueWatching } = useUserLists();
+  const { episodes } = useSeasonEpisodes(isTv ? id : undefined, isTv ? season : null);
+  const episodeName = episodes?.find((item) => item.episode_number === episode)?.name;
+  const embedUrl = getEmbedUrl(source, type, id, season, episode);
+
+  const title = media ? getTitle(media) : undefined;
+  useDocumentTitle(title && (isTv ? `${title} S${season} E${episode}` : title));
+
+  // The player only needs the id, so it starts without waiting for this.
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      tmdb.getDetails(type, id),
+      tmdb.getExternalIds(type, id).catch(() => null),
+    ]).then(([details, externalIds]) => {
+      if (!active) return;
+      setMedia(details);
+      const entry = {
+        id: details.id,
+        tmdbId: details.id,
+        imdbId: externalIds?.imdb_id || undefined,
+        type,
+        title: getTitle(details),
+        posterPath: details.poster_path,
+        backdropPath: details.backdrop_path,
+        year: getYear(details),
+        addedAt: Date.now(),
+        watchedAt: Date.now(),
+        season: isTv ? season : undefined,
+        episode: isTv ? episode : undefined,
+      };
+      addToWatched(entry);
+      addToContinueWatching(entry);
+    }).catch((err) => console.error('Failed to load title info:', err));
+    return () => { active = false; };
+  }, [id, type, isTv, season, episode, addToContinueWatching, addToWatched]);
 
   useEffect(() => {
-    async function fetchDetailsAndRecordActivity() {
-      if (!id) return;
-      try {
-        const [externalIds, details] = await Promise.all([
-          tmdb.getExternalIds(type, id),
-          tmdb.getDetails(type, id)
-        ]);
-        
-        setMediaData(details);
-        
-        // Record activity
-        const commonData = {
-          id: details.id,
-          tmdbId: details.id,
-          imdbId: externalIds.imdb_id || undefined,
-          type,
-          title: details.title || details.name || '',
-          posterPath: details.poster_path,
-          backdropPath: details.backdrop_path,
-          year: (details.release_date || details.first_air_date || '').split('-')[0],
-          addedAt: Date.now()
-        };
-
-        addToWatched({
-          ...commonData,
-          watchedAt: Date.now(),
-          season: type === 'tv' ? Number(season) : undefined,
-          episode: type === 'tv' ? Number(episode) : undefined,
-        });
-
-        addToContinueWatching({
-          ...commonData,
-          watchedAt: Date.now(),
-          season: type === 'tv' ? Number(season) : undefined,
-          episode: type === 'tv' ? Number(episode) : undefined,
-          episodeName: undefined, // Will be updated once episode data is fetched
-        });
-
-      } catch (err) {
-        console.error('Failed to fetch media info:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchDetailsAndRecordActivity();
-  }, [id, type, season, episode, addToContinueWatching, addToWatched]);
-
-  // Update continue watching with episode name once fetched
-  useEffect(() => {
-    if (type === 'tv' && id && currentEpisodeData?.name) {
-      updateContinueWatching(
-        Number(id), 
-        'tv', 
-        Number(season), 
-        Number(episode), 
-        currentEpisodeData.name
-      );
-    }
-  }, [id, type, season, episode, currentEpisodeData, updateContinueWatching]);
+    if (isTv && media && episodeName) updateContinueWatching(media.id, 'tv', season, episode, episodeName);
+  }, [isTv, media, season, episode, episodeName, updateContinueWatching]);
 
   useEffect(() => {
-    async function fetchSeasonData() {
-      if (type === 'tv' && id && season) {
-        try {
-          const eps = await tmdb.getEpisodes(id, Number(season));
-          setCurrentSeasonEpisodes(eps);
-        } catch (err) {
-          console.error('Failed to fetch season episodes:', err);
-        }
-      }
-    }
-    fetchSeasonData();
-  }, [id, type, season]);
-
-  useEffect(() => {
-    setIsIframeLoading(true);
-    const timer = setTimeout(() => {
-      setIsIframeLoading(false);
-    }, 2500);
+    setCovered(true);
+    const timer = setTimeout(() => setCovered(false), LOADING_COVER_MS);
     return () => clearTimeout(timer);
-  }, [source, season, episode]);
+  }, [embedUrl]);
 
-  const handlePrev = async () => {
-    const s = Number(season);
-    const e = Number(episode);
-    if (e > 1) {
-      navigate(`/watch/tv/${id}/${s}/${e - 1}`);
-    } else if (s > 1) {
-      const prevSeason = s - 1;
-      const eps = await tmdb.getEpisodes(id!, prevSeason);
-      if (eps && eps.length > 0) {
-        navigate(`/watch/tv/${id}/${prevSeason}/${eps.length}`);
-      }
-    }
+  const changeSource = (next: SourceId) => {
+    setSource(next);
+    savePreferredSource(next);
   };
 
-  const handleNext = () => {
-    const s = Number(season);
-    const e = Number(episode);
-    if (e < currentSeasonEpisodes.length) {
-      navigate(`/watch/tv/${id}/${s}/${e + 1}`);
-    } else {
-      const nextSeasonNum = s + 1;
-      const nextSeason = mediaData?.seasons?.find(sn => sn.season_number === nextSeasonNum);
-      if (nextSeason) {
-        navigate(`/watch/tv/${id}/${nextSeasonNum}/1`);
-      }
-    }
-  };
+  // Episode changes replace the history entry, so Back leaves the player.
+  const goTo = (s: number, e: number) => navigate(getWatchPath('tv', id, s, e), { replace: true });
 
-  const isFirstEpisodeOfFirstSeason = Number(season) === 1 && Number(episode) === 1;
-  const isLastEpisodeOfSeason = Number(episode) === currentSeasonEpisodes.length && currentSeasonEpisodes.length > 0;
-  
-  const nextSeasonNum = Number(season) + 1;
-  const hasNextSeason = mediaData?.seasons?.some(sn => sn.season_number === nextSeasonNum);
-  const isLastEpisodeOfSeries = isLastEpisodeOfSeason && !hasNextSeason;
+  const seasons = (media?.seasons || []).filter((item) => item.season_number > 0);
+  const previousSeason = seasons.find((item) => item.season_number === season - 1);
+  const nextSeason = seasons.find((item) => item.season_number === season + 1);
+  const nextEpisode = episodes?.find((item) => item.episode_number > episode);
 
-  if (loading) return <LoadingScreen />;
+  const previous = episode > 1
+    ? () => goTo(season, episode - 1)
+    : previousSeason?.episode_count
+      ? () => goTo(previousSeason.season_number, previousSeason.episode_count)
+      : null;
+
+  // Unknown until the episode list arrives; never offer one that hasn't aired.
+  const next = !episodes ? null
+    : nextEpisode
+      ? (isUpcoming(nextEpisode.air_date) ? null : () => goTo(season, nextEpisode.episode_number))
+      : nextSeason?.episode_count && nextSeason.air_date && !isUpcoming(nextSeason.air_date)
+        ? () => goTo(nextSeason.season_number, 1)
+        : null;
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-black overflow-hidden">
-      {/* Top Bar */}
-      <div className="flex-none h-14 sm:h-16 bg-gradient-to-b from-black/90 to-black/70 flex items-center justify-between px-3 sm:px-6 z-10">
-        <button
-          type="button"
-          onClick={() => navigate(`/${type}/${id}`)}
-          className="flex items-center gap-2 text-white/70 hover:text-white transition-all font-bold uppercase tracking-widest text-[10px] md:text-xs"
-        >
-          <ArrowLeft size={18} />
-          <span className="hidden sm:inline">Back to Details</span>
-        </button>
-
-        <div className="flex-1" />
-
-        <SourceSwitcher activeSource={source} onSourceChange={setSource} />
+    <div className="fixed inset-0 flex flex-col overflow-hidden bg-black">
+      <div className="flex h-14 flex-none items-center justify-between gap-3 px-2 sm:px-4">
+        <Link to={getDetailPath(type, id)} replace className={BAR_BUTTON} aria-label="Back to details">
+          <ArrowLeft size={20} />
+          <span className="hidden sm:inline">Back to details</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <SourceSwitcher activeSource={source} onSourceChange={changeSource} />
+          <Link to="/ads" className="whitespace-nowrap px-2 py-2 text-sm text-white/60 underline-offset-4 hover:text-white hover:underline">
+            Why ads?
+          </Link>
+        </div>
       </div>
 
-      {/* Iframe Area */}
-      <div className="flex-1 relative overflow-hidden bg-black">
+      <div className="relative min-h-0 flex-1">
+        {/* Keyed: changing an iframe's src would add browser history entries */}
         <iframe
-          src={getEmbedUrl(source, type, id!, season, episode)}
-          className="w-full h-full border-none"
+          key={embedUrl}
+          src={embedUrl}
+          className="h-full w-full border-none"
           allowFullScreen
-          allow="autoplay; encrypted-media"
-          title="Video Player"
-          onLoad={() => setIsIframeLoading(false)}
+          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+          title={title ? `${title} player` : 'Video player'}
+          onLoad={() => setCovered(false)}
         />
-
+        {covered && (
+          <div role="status" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-5 bg-black">
+            <div className="h-11 w-11 animate-spin rounded-full border-4 border-white/15 border-t-[#E50914]" />
+            <p className="text-sm text-white/60">Loading player</p>
+          </div>
+        )}
         <AnimatePresence>
-          {isIframeLoading && (
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black flex flex-col items-center justify-center gap-6 z-20"
-            >
-              <div className="relative">
-                <div className="w-12 h-12 border-4 border-white/10 border-t-white rounded-full animate-spin" />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-2 h-2 bg-red-600 rounded-full animate-pulse" />
-                </div>
-              </div>
-              <p className="text-gray-400 font-bold tracking-widest text-[10px] uppercase">Loading Source...</p>
-            </motion.div>
+          {pickerOpen && (
+            <EpisodePicker tvId={id} seasons={seasons} season={season} episode={episode} onClose={closePicker} />
           )}
         </AnimatePresence>
       </div>
 
-      {/* Bottom Bar (TV Only) */}
-      {type === 'tv' && (
-        <div className="flex-none h-12 sm:h-14 bg-gradient-to-t from-black/90 to-black/70 flex items-center justify-between px-3 sm:px-6 z-10">
-          <div className="flex items-center gap-4">
-            {!isFirstEpisodeOfFirstSeason && (
-              <button
-                type="button"
-                onClick={handlePrev}
-                className="flex items-center gap-1.5 sm:gap-2 bg-white/10 hover:bg-white/20 text-white px-3 sm:px-4 py-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all"
-              >
-                <ChevronLeft size={16} />
-                <span className="hidden sm:inline">Previous Episode</span>
-              </button>
-            )}
-          </div>
-
-          <div className="text-center">
-            <p className="text-white/70 text-[10px] md:text-xs font-medium">
-              Season {season} · Episode {episode}
-              {currentEpisodeData?.name && <span className="hidden md:inline"> · {currentEpisodeData.name}</span>}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-4">
-            {!isLastEpisodeOfSeries && (
-              <button
-                type="button"
-                onClick={handleNext}
-                className="flex items-center gap-1.5 sm:gap-2 bg-white/10 hover:bg-white/20 text-white px-3 sm:px-4 py-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all"
-              >
-                <span className="hidden sm:inline">Next Episode</span>
-                <ChevronRight size={16} />
-              </button>
-            )}
-          </div>
+      {isTv && (
+        <div className="grid h-14 flex-none grid-cols-[auto_1fr_auto] items-center gap-2 px-2 sm:px-4">
+          <button type="button" onClick={previous ?? undefined} disabled={!previous} className={BAR_BUTTON} aria-label="Previous episode">
+            <ChevronLeft size={20} />
+            <span className="hidden sm:inline">Previous</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className={`${BAR_BUTTON} min-w-0 justify-self-center`}
+            aria-haspopup="dialog"
+            aria-label={`Choose episode. Now on season ${season}, episode ${episode}`}
+          >
+            <ListVideo size={18} className="flex-none" />
+            <span className="truncate">S{season} E{episode}{episodeName && ` · ${episodeName}`}</span>
+          </button>
+          <button type="button" onClick={next ?? undefined} disabled={!next} className={BAR_BUTTON} aria-label="Next episode">
+            <span className="hidden sm:inline">Next</span>
+            <ChevronRight size={20} />
+          </button>
         </div>
       )}
     </div>

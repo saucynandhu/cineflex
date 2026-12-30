@@ -79,6 +79,7 @@ export interface MediaDetails extends MediaBase {
   number_of_episodes?: number;
   number_of_seasons?: number;
   seasons?: Season[];
+  created_by?: { id: number; name: string }[];
   // Movie specific
   runtime?: number;
   budget?: number;
@@ -151,4 +152,4 @@ export interface StoredMediaItem {
 export type MediaCardItem = MediaBase | StoredMediaItem;
 
 /** Tab keys used on the Detail page */
-export type DetailTab = 'overview' | 'episodes' | 'more';
+export type DetailTab = 'episodes' | 'more' | 'details';

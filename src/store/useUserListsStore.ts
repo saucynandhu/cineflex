@@ -43,6 +43,7 @@ interface UserListsState {
 
   addToWatched: (item: WatchedItem) => void;
   removeFromWatched: (tmdbId: number, type: 'movie' | 'tv', season?: number, episode?: number) => void;
+  setWatched: (items: WatchedItem[]) => void;
   isWatched: (tmdbId: number, type: 'movie' | 'tv', season?: number, episode?: number) => boolean;
 }
 
@@ -193,6 +194,8 @@ export const useUserListsStore = create<UserListsState>()(
             })
           }));
         },
+
+        setWatched: (items) => set({ watched: items }),
 
         isWatched: (tmdbId, type, season, episode) => {
           return get().watched.some(i => {

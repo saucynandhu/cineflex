@@ -39,7 +39,7 @@ export default function Docs() {
               </div>
               <div className="p-4 bg-white/5 rounded-lg border border-white/5">
                 <h3 className="font-bold mb-2">Data Layer</h3>
-                <p className="text-sm text-gray-500">TMDB API for metadata, combined with custom proxy handlers.</p>
+                <p className="text-sm text-gray-500">TMDB API for metadata, called directly from your browser and cached for five minutes.</p>
               </div>
             </div>
           </section>

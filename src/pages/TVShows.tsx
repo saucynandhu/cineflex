@@ -1,27 +1,15 @@
-import { useMemo, useCallback } from 'react';
-import BrowsePage from '../components/BrowsePage';
+import BrowsePage, { BrowseSection } from '../components/BrowsePage';
 import * as tmdb from '../lib/tmdb';
 
+const SECTIONS: BrowseSection[] = [
+  { title: 'Trending Series', fetchFn: () => tmdb.getTrending('tv') },
+  { title: 'Top Rated', fetchFn: () => tmdb.getTopRated('tv') },
+  { title: 'Animation', genreId: 16 },
+  { title: 'Drama', genreId: 18 },
+  { title: 'Sci-Fi & Fantasy', genreId: 10765 },
+  { title: 'Mystery', genreId: 9648 },
+];
+
 export default function TVShows() {
-  const sections = useMemo(() => [
-    { title: 'Trending Series', fetchFn: () => tmdb.getTrending('tv') },
-    { title: 'Top Rated', fetchFn: () => tmdb.getTopRated('tv') },
-    { title: 'Animation', fetchFn: () => tmdb.getByGenre('tv', 16) },
-    { title: 'Drama', fetchFn: () => tmdb.getByGenre('tv', 18) },
-    { title: 'Sci-Fi & Fantasy', fetchFn: () => tmdb.getByGenre('tv', 10765) },
-    { title: 'Mystery', fetchFn: () => tmdb.getByGenre('tv', 9648) },
-  ], []);
-
-  const getGenres = useCallback(() => tmdb.getGenres('tv'), []);
-  const getByGenre = useCallback((genreId: number) => tmdb.getByGenre('tv', genreId), []);
-
-  return (
-    <BrowsePage
-      type="tv"
-      sections={sections}
-      getGenres={getGenres}
-      getByGenre={getByGenre}
-      loadingLabel="Loading series..."
-    />
-  );
+  return <BrowsePage type="tv" title="TV Shows" sections={SECTIONS} />;
 }

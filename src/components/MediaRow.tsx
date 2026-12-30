@@ -1,189 +1,132 @@
-import { useRef, useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import MediaCard from './MediaCard';
-import SkeletonRow from './SkeletonRow';
-import { cn } from '../lib/utils';
+import { SkeletonCards } from './SkeletonCards';
+import { getMediaType } from '../lib/media';
 import { MediaBase, MediaCardItem } from '../types/tmdb';
 
 interface MediaRowProps {
   title: string;
+  /** Ready-made items. Leave out and pass `fetchFn` to load when scrolled near. */
   items?: MediaCardItem[];
   fetchFn?: () => Promise<MediaBase[]>;
   type?: 'movie' | 'tv' | 'all';
   listType?: 'continue_watching' | 'watch_later' | 'watched';
-  onRemove?: (id: number, type: string) => void;
+  onRemove?: (id: number, type: 'movie' | 'tv') => void;
+  /** Page listing everything in this row. */
+  href?: string;
 }
 
-export default function MediaRow({ title, items: initialItems, fetchFn, type, listType, onRemove }: MediaRowProps) {
-  const rowRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [items, setItems] = useState<MediaCardItem[]>(initialItems || []);
-  const [loading, setLoading] = useState(!initialItems && !!fetchFn);
-  const [hasLoaded, setHasLoaded] = useState(!!initialItems);
-  const [showArrows, setShowArrows] = useState(false);
-  const [canScroll, setCanScroll] = useState(false);
+export default function MediaRow({ title, items: givenItems, fetchFn, type, listType, onRemove, href }: MediaRowProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const fetchRef = useRef(fetchFn);
+  fetchRef.current = fetchFn;
 
-  useEffect(() => {
-    if (initialItems) {
-      setItems(initialItems);
-      setHasLoaded(true);
-      setLoading(false);
-    }
-  }, [initialItems]);
+  const [fetched, setFetched] = useState<MediaBase[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [canScroll, setCanScroll] = useState({ left: false, right: false });
 
-  useEffect(() => {
-    if (hasLoaded || !fetchFn || !containerRef.current) return;
+  const items = givenItems ?? fetched;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          loadData();
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '200px' }
-    );
-
-    observer.observe(containerRef.current);
-    return () => observer.disconnect();
-  }, [hasLoaded, fetchFn]);
-
-  const loadData = async () => {
-    if (!fetchFn) return;
-    setLoading(true);
+  const load = useCallback(async () => {
+    if (!fetchRef.current) return;
+    setFailed(false);
     try {
-      const data = await fetchFn();
-      setItems(data);
-      setHasLoaded(true);
+      setFetched(await fetchRef.current());
     } catch (err) {
-      console.error(`Failed to fetch items for row: ${title}`, err);
-    } finally {
-      setLoading(false);
+      console.error(`Failed to load row: ${title}`, err);
+      setFailed(true);
     }
-  };
+  }, [title]);
 
   useEffect(() => {
-    const el = rowRef.current;
-    if (el) {
-      const onWheel = (e: WheelEvent) => {
-        if (e.deltaY === 0) return;
-        
-        // If it's a vertical scroll, convert to horizontal
-        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-          e.preventDefault();
-          el.scrollLeft += e.deltaY * 2;
-        }
-      };
-      el.addEventListener('wheel', onWheel, { passive: false });
-      return () => el.removeEventListener('wheel', onWheel);
-    }
+    const section = sectionRef.current;
+    if (givenItems || !section) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      load();
+    }, { rootMargin: '400px' });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [!!givenItems, load]);
+
+  const updateCanScroll = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setCanScroll((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
   }, []);
 
   useEffect(() => {
-    const el = rowRef.current;
-    if (!el) return;
-
-    const updateCanScroll = () => {
-      setCanScroll(el.scrollWidth > el.clientWidth + 1);
-    };
-
     updateCanScroll();
-
-    const observer = new ResizeObserver(updateCanScroll);
-    observer.observe(el);
     window.addEventListener('resize', updateCanScroll);
+    return () => window.removeEventListener('resize', updateCanScroll);
+  }, [items, updateCanScroll]);
 
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', updateCanScroll);
-    };
-  }, [items]);
-
-  if (!loading && hasLoaded && items.length === 0 && !initialItems) return null;
-  
-  if (loading && !hasLoaded) {
-    return <div ref={containerRef}><SkeletonRow title={title} /></div>;
-  }
-
-  const scroll = (direction: 'left' | 'right') => {
-    if (rowRef.current) {
-      const { scrollLeft, clientWidth } = rowRef.current;
-      const scrollTo = direction === 'left' 
-        ? scrollLeft - clientWidth * 0.8 
-        : scrollLeft + clientWidth * 0.8;
-      
-      rowRef.current.scrollTo({ left: scrollTo, behavior: 'smooth' });
-    }
+  const scroll = (direction: 1 | -1) => {
+    const el = scrollerRef.current;
+    el?.scrollBy({ left: direction * el.clientWidth * 0.85 });
   };
 
+  if (items && items.length === 0) return null;
+
   return (
-    <div 
-      ref={containerRef}
-      className="relative space-y-2 md:space-y-4 px-4 md:px-12 group/section"
-      onMouseEnter={() => setShowArrows(true)}
-      onMouseLeave={() => setShowArrows(false)}
-      data-section={listType === 'continue_watching' ? 'continue-watching' : undefined}
-    >
-      <div className="flex items-center gap-2 group cursor-pointer w-fit">
-        <h2 className="text-sm md:text-xl font-semibold text-[#e5e5e5] group-hover:text-white transition-colors">
-          {title}
-        </h2>
-        <span className="text-[#E50914] text-xl opacity-0 translate-x-[-10px] group-hover:opacity-100 group-hover:translate-x-1 transition-all duration-300">
-          ›
-        </span>
-      </div>
-
-      <div className="relative">
-        {/* Edge Fade Overlays */}
-        <div className="absolute left-0 top-0 bottom-0 w-8 md:w-16 bg-gradient-to-r from-[#141414] to-transparent z-10 pointer-events-none" />
-        <div className="absolute right-0 top-0 bottom-0 w-8 md:w-16 bg-gradient-to-l from-[#141414] to-transparent z-10 pointer-events-none" />
-
-        {/* Navigation Arrows */}
-        {canScroll && (
-          <button
-            type="button"
-            aria-label={`Scroll ${title} left`}
-            onClick={() => scroll('left')}
-            className={cn(
-              "absolute left-0 top-0 bottom-0 w-10 md:w-12 bg-black/50 hover:bg-black/80 items-center justify-center z-20 transition-opacity duration-300",
-              "hidden md:flex",
-              showArrows ? "opacity-100" : "opacity-0"
-            )}
-          >
-            <ChevronLeft size={32} className="text-white" />
-          </button>
-        )}
-
-        <div
-          ref={rowRef}
-          className="media-row__items scroll-smooth"
-        >
-          {items.map((item, idx) => (
-            <MediaCard 
-              key={item.id || idx} 
-              item={item} 
-              type={type} 
-              listType={listType} 
-              onRemove={onRemove}
+    <section ref={sectionRef} className="media-row" aria-label={title}>
+      <h2 className="mb-3 px-4 text-lg font-semibold text-[#e5e5e5] md:px-12 md:text-xl">
+        {href ? (
+          <Link to={href} className="group/title inline-flex items-center gap-1 transition-colors hover:text-white">
+            {title}
+            <ChevronRight
+              size={20}
+              aria-hidden
+              className="text-[#E50914] transition-transform duration-300 group-hover/title:translate-x-1"
             />
-          ))}
-        </div>
+          </Link>
+        ) : title}
+      </h2>
 
-        {canScroll && (
-          <button
-            type="button"
-            aria-label={`Scroll ${title} right`}
-            onClick={() => scroll('right')}
-            className={cn(
-              "absolute right-0 top-0 bottom-0 w-10 md:w-12 bg-black/50 hover:bg-black/80 items-center justify-center z-20 transition-opacity duration-300",
-              "hidden md:flex",
-              showArrows ? "opacity-100" : "opacity-0"
-            )}
-          >
-            <ChevronRight size={32} className="text-white" />
+      {failed ? (
+        <div className="mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-white/5 px-4 py-5 text-sm text-white/70 md:mx-12">
+          This row didn't load.
+          <button type="button" onClick={load} className="inline-flex items-center gap-2 font-bold text-white hover:underline underline-offset-4">
+            <RotateCcw size={15} /> Try again
           </button>
-        )}
-      </div>
-    </div>
+        </div>
+      ) : (
+        <div className="relative">
+          <div
+            ref={scrollerRef}
+            onScroll={updateCanScroll}
+            className="media-row__items px-4 md:px-12"
+            aria-busy={!items}
+          >
+            {items ? items.map((item) => (
+              <MediaCard
+                key={`${getMediaType(item)}-${item.id}`}
+                item={item}
+                type={type}
+                listType={listType}
+                onRemove={onRemove}
+              />
+            )) : <SkeletonCards />}
+          </div>
+
+          {canScroll.left && (
+            <button type="button" aria-label={`Scroll ${title} left`} onClick={() => scroll(-1)} className="media-row__arrow left-0">
+              <ChevronLeft size={32} />
+            </button>
+          )}
+          {canScroll.right && (
+            <button type="button" aria-label={`Scroll ${title} right`} onClick={() => scroll(1)} className="media-row__arrow right-0">
+              <ChevronRight size={32} />
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

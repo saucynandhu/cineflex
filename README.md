@@ -8,10 +8,11 @@ A personal Netflix-style streaming frontend built with React 19, Vite, and TMDB.
 
 ## Features
 - **Browse Trending & Top Rated**: Explore the latest and greatest in movies and TV shows.
-- **Advanced Search**: Powerful search with content-type filters and high-fidelity infinite scroll.
+- **Search**: Find titles, actors or directors, filter by type, and keep scrolling for more.
 - **Intelligent Lazy Loading**: Optimized performance with rows that only fetch data when visible.
-- **Mouse Wheel Navigation**: Intuitive horizontal scrolling for media rows using your mouse wheel.
-- **Source Switcher**: Easily switch between video providers if one source is unavailable.
+- **My List & Watch History**: Saved in your browser, with undo when you remove something.
+- **Source Switcher**: Switch between video providers; your choice is remembered.
+- **Episode Picker**: Jump to any episode or season from inside the player.
 - **Detailed Metadata**: Full detail pages with cast, ratings, release years, and descriptions.
 - **Embedded Video Player**: Integrated player with multiple source options for reliable streaming.
 - **Responsive Dark UI**: A fully responsive, Netflix-inspired dark theme optimized for all devices.
@@ -75,6 +76,8 @@ The watch page defaults to VidSrc.me and keeps only providers that are currently
 - VidSrc.cc
 - 2Embed
 - SuperEmbed
+
+The player starts with the last source you picked.
 
 The watch-page top bar intentionally omits the media title because several embedded players show their own title inside the iframe.
 

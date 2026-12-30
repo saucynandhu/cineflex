@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom';
-import { ShieldAlert } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { SourceId, SOURCES } from '../lib/sources';
 
 interface SourceSwitcherProps {
@@ -9,33 +8,21 @@ interface SourceSwitcherProps {
 
 export default function SourceSwitcher({ activeSource, onSourceChange }: SourceSwitcherProps) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
+    <div className="flex items-center gap-3">
+      <span className="hidden text-sm text-white/60 lg:inline">Not playing? Try another source</span>
+      <div className="relative">
         <select
           value={activeSource}
-          onChange={(e) => onSourceChange(e.target.value as SourceId)}
-          className="bg-[#1a1a1a] text-white border-2 border-[#E50914] rounded px-3 py-2 outline-none cursor-pointer font-bold text-sm w-full md:w-auto"
+          onChange={(event) => onSourceChange(event.target.value as SourceId)}
+          className="h-10 appearance-none rounded border border-white/30 bg-[#1a1a1a] pl-3 pr-9 text-sm font-semibold transition-colors hover:border-white"
           aria-label="Video source"
         >
           {SOURCES.map((source) => (
-            <option key={source.id} value={source.id}>
-              {source.name}
-            </option>
+            <option key={source.id} value={source.id}>{source.name}</option>
           ))}
         </select>
-
-        <Link 
-          to="/ads" 
-          className="flex items-center gap-1.5 text-[10px] text-gray-500 hover:text-white transition-colors border border-gray-800 rounded px-2 py-1.5"
-        >
-          <ShieldAlert size={12} className="text-[#E50914]" />
-          <span>Why are there ads?</span>
-        </Link>
+        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-3" aria-hidden />
       </div>
-      
-      <p className="text-[11px] text-gray-400 font-medium">
-        If a source doesn't load, try another from the list above.
-      </p>
     </div>
   );
 }

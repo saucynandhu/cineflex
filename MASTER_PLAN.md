@@ -5,7 +5,7 @@ This document tracks the planned enhancements for the Cineflix project, aimed at
 ## Phase 1: Performance & Architecture (In Progress)
 - [x] **Lazy Loading for Home Rows**: Implement Intersection Observer to fetch row data only when visible.
 - [x] **Migrate to Zustand**: Replace `localStorage` + custom events with a robust state management library.
-- [ ] **API Caching Layer**: Implement TanStack Query or a custom cache to deduplicate requests.
+- [x] **API Caching Layer**: Implement TanStack Query or a custom cache to deduplicate requests.
 
 ## Phase 2: Feature Depth (In Progress)
 - [x] **Advanced Search**: Add pagination and filtering (Movie vs TV, Year, Genre).
@@ -20,6 +20,25 @@ This document tracks the planned enhancements for the Cineflix project, aimed at
 ## Phase 4: Technical Quality
 - [ ] **Component Testing**: Add Vitest/React Testing Library for core UI components.
 - [ ] **E2E Testing**: Implement Playwright/Cypress for critical user flows.
+
+## Phase 5: Experience Polish (2026-12-30)
+Goal: same dark, red, cinematic feel, but clearer, calmer and more reliable.
+
+**Fix**
+- [x] Remove downloads (both providers are gone) and the API key that was in the source.
+- [x] Player: controls no longer clipped, Next no longer skips a season while episodes load, browser Back leaves the player, source choice is remembered.
+- [x] Detail page: working Retry, no stale logo/trailer/season between titles, title no longer runs under the navbar, trailer no longer over-zoomed.
+- [x] Rows: page scrolls normally over them, failed rows offer Retry, first card is no longer faded out.
+- [x] Search: actor and director names work, typing no longer floods browser history, errors clear.
+- [x] Scroll position resets on new pages and is restored on Back.
+- [x] Dates are read in local time, so "Upcoming" is right in every timezone.
+
+**Improve**
+- [x] Titles, year and rating always visible on cards (previously hover only, so never on phones).
+- [x] Movies/TV: pages render at once, genre is kept in the URL and genre results keep loading.
+- [x] Watch history tab in My List, and Undo when removing something.
+- [x] Episode picker inside the player.
+- [x] Keyboard focus rings, reduced-motion support, page titles, real links on cards.
 
 ---
 

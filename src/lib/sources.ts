@@ -20,6 +20,26 @@ export const SOURCES: Source[] = [
   { id: 'superembed', name: 'SuperEmbed' },
 ];
 
+const SOURCE_KEY = 'cineflex-source';
+
+/** The source the user last picked, or the default one. */
+export function loadPreferredSource(): SourceId {
+  try {
+    const saved = localStorage.getItem(SOURCE_KEY);
+    return SOURCES.find((source) => source.id === saved)?.id ?? SOURCES[0].id;
+  } catch {
+    return SOURCES[0].id;
+  }
+}
+
+export function savePreferredSource(id: SourceId): void {
+  try {
+    localStorage.setItem(SOURCE_KEY, id);
+  } catch {
+    // Storage is blocked; the choice just won't be remembered.
+  }
+}
+
 export const getEmbedUrl = (
   sourceId: SourceId, 
   type: 'movie' | 'tv', 

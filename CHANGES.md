@@ -1,5 +1,24 @@
 # Cineflex — Change Log
 
+## [2026-12-30] — Experience Polish (2.5.0)
+### Changes Made:
+- Removed downloads: the download service is offline and the RapidAPI key no longer works.
+- Cards always show title, year and rating. Rows no longer trap page scrolling and offer a retry if they fail.
+- Movies and TV pages load row by row, keep the chosen genre in the URL, and keep loading genre results.
+- Search finds titles by actor or director, and shows trending titles before you type.
+- Detail page: new layout, working retry, trailer sound button, "Resume" label, cast and facts in one tab.
+- Player: starts immediately, unclipped controls, episode picker, remembered source, and Back leaves the player.
+- My List has a Watch history tab; removals can be undone.
+- New pages open at the top, and Back returns to where you were.
+- Keyboard focus rings, reduced-motion support, and page titles.
+- Corrected two inaccurate privacy statements (IP masking on the Ads page, proxying in Docs).
+
+### Known Issues / Left To Do:
+- Third-party embed availability can still change outside of Cineflex control.
+
+### Branch:
+- feat/ux-polish
+
 ## [2026-08-07] — Source Provider Cleanup
 ### Changes Made:
 - Set VidSrc.me as the default watch-page video source.

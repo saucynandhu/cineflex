@@ -3,31 +3,21 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import MediaCard from './MediaCard';
-import { MediaBase } from '../types/tmdb';
+import { MediaBase, MediaCardItem } from '../types/tmdb';
 
-// Mock react-router-dom's useNavigate
-const mockNavigate = vi.fn();
-vi.mock('react-router-dom', async () => {
-  const actual = await vi.importActual('react-router-dom');
-  return {
-    ...actual,
-    useNavigate: () => mockNavigate,
-  };
-});
-
-// Mock useUserLists
+const toggleWatchLater = vi.fn();
 vi.mock('../hooks/useUserLists', () => ({
   useUserLists: () => ({
-    toggleWatchLater: vi.fn(),
+    toggleWatchLater: (item: unknown) => toggleWatchLater(item),
     isInWatchLater: vi.fn(() => false),
     removeFromContinueWatching: vi.fn(),
   }),
 }));
 
-function renderCard(item: MediaBase, props?: { type?: string; listType?: string }) {
+function renderCard(item: MediaCardItem, props?: { type?: string; listType?: string; onRemove?: () => void }) {
   return render(
     <MemoryRouter>
-      <MediaCard item={item} type={props?.type as any} listType={props?.listType as any} />
+      <MediaCard item={item} type={props?.type as any} listType={props?.listType as any} onRemove={props?.onRemove} />
     </MemoryRouter>
   );
 }
@@ -76,34 +66,48 @@ describe('MediaCard', () => {
     expect(screen.queryByText('Upcoming')).not.toBeInTheDocument();
   });
 
-  it('navigates to details on click', async () => {
-    const user = userEvent.setup();
+  it('links to the details page', () => {
     renderCard(baseItem);
-    
-    await user.click(screen.getByRole('button', { name: 'Open Test Movie' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/movie/123');
+    expect(screen.getByRole('link', { name: 'Test Movie' })).toHaveAttribute('href', '/movie/123');
   });
 
-  it('navigates to watch page when play button is clicked', async () => {
-    const user = userEvent.setup();
+  it('links the play button to the player', () => {
     renderCard(baseItem);
-    
-    await user.click(screen.getByRole('button', { name: 'Play' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/watch/movie/123');
+    expect(screen.getByRole('link', { name: 'Play Test Movie' })).toHaveAttribute('href', '/watch/movie/123');
   });
 
-  it('renders the list toggle button', () => {
-    renderCard(baseItem);
-    expect(screen.getByRole('button', { name: 'Add to List' })).toBeInTheDocument();
+  it('has no play button for unreleased titles', () => {
+    renderCard({ ...baseItem, release_date: '2099-01-01' });
+    expect(screen.queryByRole('link', { name: 'Play Test Movie' })).not.toBeInTheDocument();
   });
 
-  it('is keyboard accessible', async () => {
-    const user = userEvent.setup();
+  it('resumes the saved episode from Continue Watching', () => {
+    renderCard({
+      id: 7, tmdbId: 7, type: 'tv', title: 'Test Show', posterPath: '/p.jpg', year: '2020', addedAt: 1, season: 2, episode: 5,
+    }, { type: 'all', listType: 'continue_watching' });
+    expect(screen.getByRole('link', { name: 'Test Show' })).toHaveAttribute('href', '/watch/tv/7/2/5');
+    expect(screen.getByText('S2 E5')).toBeInTheDocument();
+  });
+
+  it('saves the title to My List', async () => {
     renderCard(baseItem);
-    
-    const card = screen.getByRole('button', { name: 'Open Test Movie' });
-    card.focus();
-    await user.keyboard('{Enter}');
-    expect(mockNavigate).toHaveBeenCalledWith('/movie/123');
+    await userEvent.click(screen.getByRole('button', { name: 'Add Test Movie to My List' }));
+    expect(toggleWatchLater).toHaveBeenCalledWith(expect.objectContaining({ tmdbId: 123, type: 'movie', year: '2024' }));
+  });
+
+  it('shows the remove button only when removing is possible', async () => {
+    const onRemove = vi.fn();
+    const { unmount } = renderCard(baseItem);
+    expect(screen.queryByRole('button', { name: /from this row/ })).not.toBeInTheDocument();
+    unmount();
+    renderCard(baseItem, { onRemove });
+    await userEvent.click(screen.getByRole('button', { name: /from this row/ }));
+    expect(onRemove).toHaveBeenCalledWith(123, 'movie');
+  });
+
+  it('shows the title when there is no artwork', () => {
+    renderCard({ ...baseItem, poster_path: '', backdrop_path: '' });
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Test Movie').length).toBeGreaterThan(1);
   });
 });

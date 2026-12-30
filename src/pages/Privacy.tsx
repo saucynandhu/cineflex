@@ -48,6 +48,7 @@ export default function Privacy() {
             <h2 className="text-2xl font-bold border-b border-white/10 pb-2">Third-Party Players</h2>
             <p className="text-gray-400 leading-relaxed text-sm">
               While Cineflex is private, the third-party video embed services (iframes) may have their own tracking. 
+              Your browser also loads titles and artwork from TMDB, trailers from YouTube and fonts from Google, so those services see your IP address.
               We recommend using a browser with strong privacy protections (like Brave) or extensions like uBlock Origin.
             </p>
           </section>

@@ -74,35 +74,31 @@ This document outlines the visual identity, UI tokens, and component guidelines 
 ## 6. Components
 
 ### Navbar
-- **Height**: Dynamic (approx. 60px).
-- **Background**: `transparent` on mount, `#141414` on scroll (`window.scrollY > 50`).
+- **Height**: 64px.
+- **Background**: Dark gradient at the top of the page, `#141414` at 95% once scrolled (`window.scrollY > 20`).
 - **Styles**: Sticky top, `z-index: 50`.
 - **Search**: Expandable input with `300ms` width transition.
 
 ### Media Cards
 - **Aspect Ratio**: `16/9` (Landscape).
-- **Width**: `clamp(160px, 20vw, 240px)`.
-- **Border Radius**: `4px`.
-- **Hover Behavior**:
-  - `transform: scale(1.05)`
-  - `transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94)`
-  - Displays a Portal-based popup on long hover (`150ms` delay).
-
-### Card Hover Popup
-- **Background**: `#181818`.
-- **Shadow**: `0 8px 24px rgba(0,0,0,0.8)`.
-- **Animation**: `fadeInUp 0.2s ease-out`.
+- **Width**: `--card-w` (168px, 210px from `sm`, 250px from `lg`, 290px from `2xl`). Use `fluid` in grids.
+- **Border Radius**: `6px`.
+- **Caption**: Title, then year and rating, always visible under the image.
+- **Hover Behavior** (mouse only): backward tilt, sheen sweep, and the play and list buttons fade in. On touch the list button is always visible.
 
 ### Buttons
-- **Play Button**: `bg-white text-black hover:bg-white/75`.
-- **Info Button**: `bg-[#6d6d6e]/70 text-white hover:bg-[#6d6d6e]/40`.
-- **Icon Button**: Round, `background: rgba(0,0,0,0.7)`, `border: 1px solid rgba(255,255,255,0.3)`.
+- **Primary (Play)**: `.btn .btn-primary`, white with black text, 4px radius.
+- **Secondary (More Info, My List)**: `.btn .btn-secondary`, translucent grey.
+- **Icon Button**: `.btn .btn-icon`, round with a light border.
+- **Filter**: `.chip`, with `aria-pressed` for the selected state.
+- **Tab**: `.tab`, with `aria-selected`; red underline when active.
 - **Surprise Me**: Outlined pill, `border: 1px solid #4b5563`, `hover:border-white`.
 
 ---
 
 ## 7. Animations & Transitions
-- **Standard Transition**: `all 0.2s ease`.
+- **Standard Transition**: `0.2s ease` on the specific properties that change. Never a global `*` transition; it makes scrolling and Motion animations lag.
+- **Reduced motion**: Respected everywhere through `MotionConfig` and a media query.
 - **Hero Fade**: `0.6s easeOut` (using `framer-motion` / `motion`).
 - **Modal Entry**: `0.3s` fade and scale.
 - **Scroll Behavior**: `scroll-smooth` for all container scrolling.
@@ -142,5 +138,6 @@ background: linear-gradient(to top, rgba(0,0,0,0.9), rgba(0,0,0,0.7));
 2. **Define Variables**: Set `--netflix-dark: #141414` and `--netflix-red: #E50914` in `:root`.
 3. **Background**: Apply `#141414` to the `body` and `html`.
 4. **Layout**: Use `display: flex` and `flex-column` for the main wrapper to ensure Footers stick to the bottom.
-5. **Transitions**: Apply `transition-all duration-200 ease` to all interactive elements globally.
+5. **Transitions**: Add `transition-colors` (or similar) per element.
+   Text on dark backgrounds should be at least `white/60` so it stays readable.
 6. **Icons**: Use `lucide-react` with standard sizes (`16px`, `20px`, `24px`).
