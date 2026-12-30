@@ -42,10 +42,18 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
   const { addToContinueWatching, addToWatched, updateContinueWatching, removeFromContinueWatching } = useUserLists();
   const { episodes } = useSeasonEpisodes(isTv ? id : undefined, isTv ? season : null);
   const episodeName = episodes?.find((item) => item.episode_number === episode)?.name;
-  // Read once per video: following the saved position live would keep reloading the player.
-  const embedUrl = useMemo(() => {
+  const episodeNameRef = useRef(episodeName);
+  episodeNameRef.current = episodeName;
+  // What the iframe loads. Worked out once per video: following the saved position live would
+  // keep reloading it. When the player changes episode by itself, the running iframe is kept.
+  const loadCount = useRef(0);
+  const keptPlayer = useRef<{ videoKey: string; player: { key: number; url: string } } | null>(null);
+  const player = useMemo(() => {
+    const videoKey = `${source}-${progressKey(type, id, season, episode)}`;
+    if (keptPlayer.current?.videoKey === videoKey) return keptPlayer.current.player;
+    keptPlayer.current = null;
     const saved = useProgressStore.getState().progress[progressKey(type, id, season, episode)];
-    return getEmbedUrl(source, type, id, season, episode, saved?.time);
+    return { key: ++loadCount.current, url: getEmbedUrl(source, type, id, season, episode, saved?.time) };
   }, [source, type, id, season, episode]);
 
   const title = media ? getTitle(media) : undefined;
@@ -75,7 +83,8 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
         episode: isTv ? episode : undefined,
       };
       addToWatched(entry);
-      addToContinueWatching(entry);
+      // The name may already be known, and the effect below only runs when it changes.
+      addToContinueWatching({ ...entry, episodeName: episodeNameRef.current });
     }).catch((err) => console.error('Failed to load title info:', err));
     return () => { active = false; };
   }, [id, type, isTv, season, episode, addToContinueWatching, addToWatched]);
@@ -88,7 +97,7 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
     setCovered(true);
     const timer = setTimeout(() => setCovered(false), LOADING_COVER_MS);
     return () => clearTimeout(timer);
-  }, [embedUrl]);
+  }, [player.key]);
 
   useEffect(() => rememberTitleSource(source, type, id, season), [source, type, id, season]);
 
@@ -115,9 +124,17 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
   const next = nextTarget && (() => goTo(nextTarget.season, nextTarget.episode));
 
   // Once finished, Continue Watching moves on to the next episode or drops the title.
-  usePlayerProgress(iframeRef, { type, id, season, episode }, () => {
-    if (nextTarget) updateContinueWatching(Number(id), 'tv', nextTarget.season, nextTarget.episode, nextTarget.name);
-    else if (!isTv || (episodes && media)) removeFromContinueWatching(Number(id), type);
+  usePlayerProgress(iframeRef, { type, id, season, episode }, {
+    onFinished: () => {
+      if (nextTarget) updateContinueWatching(Number(id), 'tv', nextTarget.season, nextTarget.episode, nextTarget.name);
+      else if (!isTv || (episodes && media)) removeFromContinueWatching(Number(id), type);
+    },
+    onEpisodeChange: (newSeason, newEpisode) => {
+      keptPlayer.current = { videoKey: `${source}-${progressKey('tv', id, newSeason, newEpisode)}`, player };
+      // A new season could have another source saved, which would replace the running player.
+      rememberTitleSource(source, 'tv', id, newSeason);
+      goTo(newSeason, newEpisode);
+    },
   });
 
   const previous = episode > 1
@@ -142,12 +159,13 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
       </div>
 
       <div className="relative min-h-0 flex-1">
-        {/* Keyed: changing an iframe's src would add browser history entries */}
+        {/* Keyed: changing an iframe's src would add browser history entries, and going back to an
+            episode the player has moved on from needs a reload even though the address is the same */}
         {/* The * matters: sources redirect to other domains, which lose fullscreen without it */}
         <iframe
-          key={embedUrl}
+          key={player.key}
           ref={iframeRef}
-          src={embedUrl}
+          src={player.url}
           className="h-full w-full border-none"
           allowFullScreen
           allow="autoplay *; encrypted-media *; fullscreen *; picture-in-picture *"

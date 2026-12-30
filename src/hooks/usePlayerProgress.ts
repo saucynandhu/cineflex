@@ -37,14 +37,20 @@ interface Playing {
   episode: number;
 }
 
+interface PlayerCallbacks {
+  onFinished: () => void;
+  /** The player moved to another episode by itself, e.g. with its own Next button. */
+  onEpisodeChange: (season: number, episode: number) => void;
+}
+
 /** Remembers how far playback got, for players that report it. */
 export function usePlayerProgress(
   iframeRef: RefObject<HTMLIFrameElement | null>,
   { type, id, season, episode }: Playing,
-  onFinished: () => void
+  callbacks: PlayerCallbacks
 ) {
-  const onFinishedRef = useRef(onFinished);
-  onFinishedRef.current = onFinished;
+  const callbacksRef = useRef(callbacks);
+  callbacksRef.current = callbacks;
 
   useEffect(() => {
     const key = progressKey(type, id, season, episode);
@@ -52,6 +58,7 @@ export function usePlayerProgress(
     let latest: PlayerPosition | null = null;
     let savedAt = 0;
     let finished = false;
+    let movedOn = false;
 
     const flush = () => {
       if (!latest) return;
@@ -65,14 +72,21 @@ export function usePlayerProgress(
       if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
       const position = parsePlayerMessage(event.data);
       if (!position || position.tmdbId !== Number(id)) return;
-      if (type === 'tv' && (position.season !== season || position.episode !== episode)) return;
+      if (type === 'tv' && (position.season !== season || position.episode !== episode)) {
+        // Reported once; this effect restarts when the page catches up.
+        if (!movedOn && position.season! > 0 && position.episode! > 0) {
+          movedOn = true;
+          callbacksRef.current.onEpisodeChange(position.season!, position.episode!);
+        }
+        return;
+      }
 
       if (isFinished(position.time, position.duration)) {
         latest = null;
         if (!finished) {
           finished = true;
           clear(key);
-          onFinishedRef.current();
+          callbacksRef.current.onFinished();
         }
         return;
       }

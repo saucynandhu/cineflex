@@ -1,5 +1,12 @@
 # Cineflex — Change Log
 
+## [2026-12-31] — Follow the player's episode (2.6.1)
+### Changes Made:
+- Using VidFast's own Next button now updates the page, Continue Watching, history and saved position.
+
+### Branch:
+- fix/follow-player-episode
+
 ## [2026-12-30] — Resume, Recommendations and Backup (2.6.0)
 ### Changes Made:
 - VidFast is now the default source. Removed VidKing (domain gone), VidSrc.cc (offline) and 2Embed (refuses embeds).
