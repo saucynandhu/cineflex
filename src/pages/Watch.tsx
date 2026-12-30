@@ -122,12 +122,13 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
 
       <div className="relative min-h-0 flex-1">
         {/* Keyed: changing an iframe's src would add browser history entries */}
+        {/* The * matters: sources redirect to other domains, which lose fullscreen without it */}
         <iframe
           key={embedUrl}
           src={embedUrl}
           className="h-full w-full border-none"
           allowFullScreen
-          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+          allow="autoplay *; encrypted-media *; fullscreen *; picture-in-picture *"
           title={title ? `${title} player` : 'Video player'}
           onLoad={() => setCovered(false)}
         />
