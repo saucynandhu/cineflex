@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, ListVideo } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as tmdb from '../lib/tmdb';
 import { getDetailPath, getTitle, getWatchPath, getYear } from '../lib/media';
-import { SourceId, getEmbedUrl, loadPreferredSource, savePreferredSource } from '../lib/sources';
+import { SourceId, getEmbedUrl, loadSource, rememberTitleSource, savePreferredSource } from '../lib/sources';
 import { isUpcoming } from '../lib/utils';
 import EpisodePicker from '../components/EpisodePicker';
 import SourceSwitcher from '../components/SourceSwitcher';
@@ -27,7 +27,11 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
   const isTv = type === 'tv';
 
   const navigate = useNavigate();
-  const [source, setSource] = useState<SourceId>(loadPreferredSource);
+  // Each season and movie keeps its own source, so a pick only counts for the one it was made on.
+  const sourceKey = `${type}-${id}-${season}`;
+  const [picked, setPicked] = useState<{ key: string; source: SourceId } | null>(null);
+  const savedSource = useMemo(() => loadSource(type, id, season), [type, id, season]);
+  const source = picked?.key === sourceKey ? picked.source : savedSource;
   const [media, setMedia] = useState<MediaDetails | null>(null);
   const [covered, setCovered] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -86,8 +90,10 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
     return () => clearTimeout(timer);
   }, [embedUrl]);
 
+  useEffect(() => rememberTitleSource(source, type, id, season), [source, type, id, season]);
+
   const changeSource = (next: SourceId) => {
-    setSource(next);
+    setPicked({ key: sourceKey, source: next });
     savePreferredSource(next);
   };
 

@@ -4,6 +4,7 @@
 ### Changes Made:
 - VidFast is now the default source. Removed VidKing (domain gone), VidSrc.cc (offline) and 2Embed (refuses embeds).
 - VidFast resumes at the minute you stopped, with progress bars on cards and episodes.
+- Each season and movie remembers the video source last used for it.
 - Finishing an episode moves Continue Watching to the next one; finishing a movie removes it.
 - Home shows "Because you watched" and "New Episodes" rows.
 - My List can be backed up to a file and restored. The 100-title limit is now 1,000.

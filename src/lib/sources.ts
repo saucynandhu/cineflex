@@ -13,17 +13,56 @@ export const SOURCES: Source[] = [
 ];
 
 const SOURCE_KEY = 'cineflex-source';
+const TITLE_SOURCES_KEY = 'cineflex-title-sources';
+const MAX_TITLE_SOURCES = 400;
 
-/** The source the user last picked, or the default one. */
-export function loadPreferredSource(): SourceId {
+const validSource = (id: unknown): SourceId | undefined => SOURCES.find((source) => source.id === id)?.id;
+
+/** Most specific first: a season, then its show. Movies have a single key. */
+function titleKeys(type: 'movie' | 'tv', id: string | number, season: number): string[] {
+  return type === 'tv' ? [`tv-${id}-${season}`, `tv-${id}`] : [`movie-${id}`];
+}
+
+function readTitleSources(): Record<string, unknown> {
+  const parsed = JSON.parse(localStorage.getItem(TITLE_SOURCES_KEY) || '{}');
+  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : {};
+}
+
+/** The source last used for this season or movie, then for the show, then the last one picked anywhere. */
+export function loadSource(type: 'movie' | 'tv', id: string | number, season = 1): SourceId {
   try {
-    const saved = localStorage.getItem(SOURCE_KEY);
-    return SOURCES.find((source) => source.id === saved)?.id ?? SOURCES[0].id;
+    const saved = readTitleSources();
+    for (const key of titleKeys(type, id, season)) {
+      const source = validSource(saved[key]);
+      if (source) return source;
+    }
+  } catch {
+    // Unreadable; use the general choice below.
+  }
+  try {
+    return validSource(localStorage.getItem(SOURCE_KEY)) ?? SOURCES[0].id;
   } catch {
     return SOURCES[0].id;
   }
 }
 
+/** Remember the source playing this title. */
+export function rememberTitleSource(source: SourceId, type: 'movie' | 'tv', id: string | number, season = 1): void {
+  try {
+    let saved: Record<string, unknown> = {};
+    try { saved = readTitleSources(); } catch { /* Damaged; start again. */ }
+    for (const key of titleKeys(type, id, season)) {
+      // Removed first so the newest entries stay at the end when trimming.
+      delete saved[key];
+      saved[key] = source;
+    }
+    localStorage.setItem(TITLE_SOURCES_KEY, JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-MAX_TITLE_SOURCES))));
+  } catch {
+    // Storage is blocked; the choice just won't be remembered.
+  }
+}
+
+/** Remember a source the user picked, as the starting point for titles they haven't played. */
 export function savePreferredSource(id: SourceId): void {
   try {
     localStorage.setItem(SOURCE_KEY, id);
