@@ -59,4 +59,20 @@ describe('usePlayerProgress', () => {
     expect(onEpisodeChange.mock.calls).toEqual([[2, 1]]);
     expect(saved()?.time).toBe(500);
   });
+
+  it('follows VidSrc.me through several episodes, but not its first report', () => {
+    const onEpisodeChange = vi.fn();
+    const post = (data: unknown) => window.dispatchEvent(new MessageEvent('message', { data, source: frame }));
+    const { rerender } = renderHook(
+      (playing: typeof episode) => usePlayerProgress(iframeRef, playing, { ...callbacks(), onEpisodeChange }),
+      { initialProps: episode }
+    );
+    post({ type: 'PLAYER_TITLE', title: 'Show 2008 · S07 E07' });
+    expect(onEpisodeChange).not.toHaveBeenCalled();
+    post({ type: 'PLAYER_TITLE', title: 'Show 2008 · S08 E01' });
+    rerender({ ...episode, season: 8, episode: 1 });
+    post({ type: 'TV_STATE', season: 8, episode: 2 });
+    post({ type: 'PLAYER_TITLE', title: 'Show 2008' });
+    expect(onEpisodeChange.mock.calls).toEqual([[8, 1], [8, 2]]);
+  });
 });

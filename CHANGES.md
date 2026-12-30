@@ -3,6 +3,7 @@
 ## [2026-12-31] — Follow the player's episode (2.6.1)
 ### Changes Made:
 - Using VidFast's own Next button now updates the page, Continue Watching, history and saved position.
+- The page also follows VidSrc.me when it reports a different episode. SuperEmbed reports nothing.
 
 ### Branch:
 - fix/follow-player-episode

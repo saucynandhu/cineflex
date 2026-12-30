@@ -30,6 +30,17 @@ export function parsePlayerMessage(message: unknown): PlayerPosition | null {
   };
 }
 
+/** VidSrc.me reports no position, only which episode it is on. */
+export function parseEpisodeMessage(message: unknown): { season: number; episode: number } | null {
+  if (typeof message !== 'object' || message === null) return null;
+  const { type, title, season, episode } = message as Record<string, unknown>;
+  // Titles look like "Breaking Bad 2008 · S01 E03".
+  const [, s, e] = type === 'TV_STATE' ? [null, season, episode]
+    : type === 'PLAYER_TITLE' ? String(title).match(/\bS(\d+) ?E(\d+)$/) ?? []
+      : [];
+  return Number(s) > 0 && Number(e) > 0 ? { season: Number(s), episode: Number(e) } : null;
+}
+
 interface Playing {
   type: MediaType;
   id: string;
@@ -51,6 +62,8 @@ export function usePlayerProgress(
 ) {
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;
+  // Outlives the effect below, which restarts on every episode while the iframe stays.
+  const lastReported = useRef<{ frame: MessageEventSource; episode: string } | null>(null);
 
   useEffect(() => {
     const key = progressKey(type, id, season, episode);
@@ -70,6 +83,17 @@ export function usePlayerProgress(
     const onMessage = (event: MessageEvent) => {
       // Sources move between domains, so trust the frame itself rather than an origin list.
       if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
+      const reported = type === 'tv' && parseEpisodeMessage(event.data);
+      if (reported) {
+        const last = lastReported.current;
+        const name = `${reported.season}-${reported.episode}`;
+        lastReported.current = { frame: event.source, episode: name };
+        // Only a change counts: the first report is the episode we asked for, however it's numbered.
+        if (last?.frame === event.source && last.episode !== name && name !== `${season}-${episode}`) {
+          callbacksRef.current.onEpisodeChange(reported.season, reported.episode);
+        }
+        return;
+      }
       const position = parsePlayerMessage(event.data);
       if (!position || position.tmdbId !== Number(id)) return;
       if (type === 'tv' && (position.season !== season || position.episode !== episode)) {
