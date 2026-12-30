@@ -27,7 +27,11 @@ A personal Netflix-style streaming frontend built with React 19, Vite, and TMDB.
 - **Animations**: Framer Motion
 - **Icons**: Lucide React
 - **API**: The Movie Database (TMDB)
-- **Video Sources**: Curated third-party provider list, with VidSrc.me as the default player.
+- **Video Sources**: Third-party provider list, with VidFast as the default player.
+- **Resume**: VidFast picks up at the minute you stopped. Other sources resume at the episode.
+- **Personal rows**: "Because you watched" and "New Episodes", worked out in the browser.
+- **Backup & Restore**: Save your list and history to a file from My List.
+- **Link previews**: Shared titles show their own artwork (`api/preview.ts`, crawlers only).
 
 ## Getting Started
 
@@ -68,13 +72,10 @@ A personal Netflix-style streaming frontend built with React 19, Vite, and TMDB.
 | `VITE_TMDB_API_KEY` | Your TMDB API Key for fetching metadata. | Yes |
 
 ## Video Providers
-The watch page defaults to VidSrc.me and keeps only providers that are currently supported in the source switcher:
+The watch page defaults to VidFast and keeps only providers that are currently supported in the source switcher:
 
-- VidSrc.me
-- VidKing, themed with the Cineflex red player color
 - VidFast
-- VidSrc.cc
-- 2Embed
+- VidSrc.me
 - SuperEmbed
 
 The player starts with the last source you picked.

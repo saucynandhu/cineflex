@@ -4,10 +4,12 @@ import { Check, Play } from 'lucide-react';
 import SeasonSelect from './SeasonSelect';
 import ErrorMessage from '../ErrorMessage';
 import { useSeasonEpisodes } from '../../hooks/useSeasonEpisodes';
+import ProgressBar from '../ProgressBar';
 import { useUserLists } from '../../hooks/useUserLists';
 import { getImageUrl } from '../../lib/tmdb';
 import { getWatchPath } from '../../lib/media';
 import { cn, formatDate, formatRuntime, isUpcoming } from '../../lib/utils';
+import { PlaybackProgress, progressKey, useProgressStore } from '../../store/useProgressStore';
 import { Episode, Season } from '../../types/tmdb';
 
 interface EpisodeListProps {
@@ -21,6 +23,7 @@ export default function EpisodeList({ tvId, seasons, initialSeason, fallbackImag
   const [season, setSeason] = useState(initialSeason);
   const { episodes, failed, retry } = useSeasonEpisodes(tvId, season);
   const { isWatched } = useUserLists();
+  const progress = useProgressStore((state) => state.progress);
 
   if (seasons.length === 0) {
     return <p className="py-10 text-white/60">No episodes have been announced yet.</p>;
@@ -52,6 +55,7 @@ export default function EpisodeList({ tvId, seasons, initialSeason, fallbackImag
             episode={episode}
             path={getWatchPath('tv', tvId, season, episode.episode_number)}
             image={getImageUrl(episode.still_path || fallbackImage)}
+            progress={progress[progressKey('tv', tvId, season, episode.episode_number)]}
             watched={isWatched(Number(tvId), 'tv', season, episode.episode_number)}
           />
         ))}
@@ -60,7 +64,15 @@ export default function EpisodeList({ tvId, seasons, initialSeason, fallbackImag
   );
 }
 
-function EpisodeRow({ episode, path, image, watched }: { episode: Episode; path: string; image: string; watched: boolean }) {
+interface EpisodeRowProps {
+  episode: Episode;
+  path: string;
+  image: string;
+  watched: boolean;
+  progress?: PlaybackProgress;
+}
+
+function EpisodeRow({ episode, path, image, watched, progress }: EpisodeRowProps) {
   const upcoming = isUpcoming(episode.air_date);
   const details = upcoming ? `Airs ${formatDate(episode.air_date)}` : formatRuntime(episode.runtime);
   const overview = episode.overview || (upcoming ? '' : 'No description available.');
@@ -74,7 +86,8 @@ function EpisodeRow({ episode, path, image, watched }: { episode: Episode; path:
             <Play size={32} fill="white" />
           </span>
         )}
-        {watched && (
+        {progress && <ProgressBar {...progress} />}
+        {watched && !progress && (
           <span className="absolute bottom-0 left-0 flex items-center gap-1 rounded-tr-md bg-black/80 px-2 py-1 text-xs font-semibold">
             <Check size={13} strokeWidth={3} className="text-[#E50914]" /> Watched
           </span>

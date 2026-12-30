@@ -1,5 +1,21 @@
 # Cineflex — Change Log
 
+## [2026-12-30] — Resume, Recommendations and Backup (2.6.0)
+### Changes Made:
+- VidFast is now the default source. Removed VidKing (domain gone), VidSrc.cc (offline) and 2Embed (refuses embeds).
+- VidFast resumes at the minute you stopped, with progress bars on cards and episodes.
+- Finishing an episode moves Continue Watching to the next one; finishing a movie removes it.
+- Home shows "Because you watched" and "New Episodes" rows.
+- My List can be backed up to a file and restored. The 100-title limit is now 1,000.
+- Shared links show the title's own artwork in chat apps.
+- Fullscreen works when a source redirects to another domain.
+
+### Known Issues / Left To Do:
+- VidSrc.me and SuperEmbed don't report progress, so they resume at the episode only.
+
+### Branch:
+- feat/resume-and-recommendations
+
 ## [2026-12-30] — Experience Polish (2.5.0)
 ### Changes Made:
 - Removed downloads: the download service is offline and the RapidAPI key no longer works.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, ListVideo } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
@@ -9,8 +9,10 @@ import { isUpcoming } from '../lib/utils';
 import EpisodePicker from '../components/EpisodePicker';
 import SourceSwitcher from '../components/SourceSwitcher';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePlayerProgress } from '../hooks/usePlayerProgress';
 import { useSeasonEpisodes } from '../hooks/useSeasonEpisodes';
 import { useUserLists } from '../hooks/useUserLists';
+import { progressKey, useProgressStore } from '../store/useProgressStore';
 import { MediaDetails } from '../types/tmdb';
 
 /** Some players never report that they loaded, so don't cover them for longer than this. */
@@ -31,10 +33,16 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const closePicker = useCallback(() => setPickerOpen(false), []);
 
-  const { addToContinueWatching, addToWatched, updateContinueWatching } = useUserLists();
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  const { addToContinueWatching, addToWatched, updateContinueWatching, removeFromContinueWatching } = useUserLists();
   const { episodes } = useSeasonEpisodes(isTv ? id : undefined, isTv ? season : null);
   const episodeName = episodes?.find((item) => item.episode_number === episode)?.name;
-  const embedUrl = getEmbedUrl(source, type, id, season, episode);
+  // Read once per video: following the saved position live would keep reloading the player.
+  const embedUrl = useMemo(() => {
+    const saved = useProgressStore.getState().progress[progressKey(type, id, season, episode)];
+    return getEmbedUrl(source, type, id, season, episode, saved?.time);
+  }, [source, type, id, season, episode]);
 
   const title = media ? getTitle(media) : undefined;
   useDocumentTitle(title && (isTv ? `${title} S${season} E${episode}` : title));
@@ -91,19 +99,26 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
   const nextSeason = seasons.find((item) => item.season_number === season + 1);
   const nextEpisode = episodes?.find((item) => item.episode_number > episode);
 
+  // Unknown until the episode list arrives; never offer one that hasn't aired.
+  const nextTarget = !episodes ? null
+    : nextEpisode
+      ? (isUpcoming(nextEpisode.air_date) ? null : { season, episode: nextEpisode.episode_number, name: nextEpisode.name })
+      : nextSeason?.episode_count && nextSeason.air_date && !isUpcoming(nextSeason.air_date)
+        ? { season: nextSeason.season_number, episode: 1, name: '' }
+        : null;
+  const next = nextTarget && (() => goTo(nextTarget.season, nextTarget.episode));
+
+  // Once finished, Continue Watching moves on to the next episode or drops the title.
+  usePlayerProgress(iframeRef, { type, id, season, episode }, () => {
+    if (nextTarget) updateContinueWatching(Number(id), 'tv', nextTarget.season, nextTarget.episode, nextTarget.name);
+    else if (!isTv || (episodes && media)) removeFromContinueWatching(Number(id), type);
+  });
+
   const previous = episode > 1
     ? () => goTo(season, episode - 1)
     : previousSeason?.episode_count
       ? () => goTo(previousSeason.season_number, previousSeason.episode_count)
       : null;
-
-  // Unknown until the episode list arrives; never offer one that hasn't aired.
-  const next = !episodes ? null
-    : nextEpisode
-      ? (isUpcoming(nextEpisode.air_date) ? null : () => goTo(season, nextEpisode.episode_number))
-      : nextSeason?.episode_count && nextSeason.air_date && !isUpcoming(nextSeason.air_date)
-        ? () => goTo(nextSeason.season_number, 1)
-        : null;
 
   return (
     <div className="fixed inset-0 flex flex-col overflow-hidden bg-black">
@@ -125,6 +140,7 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
         {/* The * matters: sources redirect to other domains, which lose fullscreen without it */}
         <iframe
           key={embedUrl}
+          ref={iframeRef}
           src={embedUrl}
           className="h-full w-full border-none"
           allowFullScreen

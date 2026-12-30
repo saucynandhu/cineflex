@@ -1,22 +1,14 @@
-export type SourceId = 
-  | 'vidfast'
-  | 'vidsrc_me' 
-  | 'vidking'
-  | 'vidsrc_cc' 
-  | 'twoembed' 
-  | 'superembed';
+export type SourceId = 'vidfast' | 'vidsrc_me' | 'superembed';
 
 export interface Source {
   id: SourceId;
   name: string;
 }
 
+// The first one is the default. VidFast is the only one that reports how far you got.
 export const SOURCES: Source[] = [
-  { id: 'vidsrc_me', name: 'VidSrc.me' },
-  { id: 'vidking', name: 'VidKing' },
   { id: 'vidfast', name: 'VidFast' },
-  { id: 'vidsrc_cc', name: 'VidSrc.cc' },
-  { id: 'twoembed', name: '2Embed' },
+  { id: 'vidsrc_me', name: 'VidSrc.me' },
   { id: 'superembed', name: 'SuperEmbed' },
 ];
 
@@ -40,43 +32,28 @@ export function savePreferredSource(id: SourceId): void {
   }
 }
 
+/**
+ * These addresses redirect to wherever each provider currently lives, so they
+ * keep working when a provider moves.
+ */
 export const getEmbedUrl = (
-  sourceId: SourceId, 
-  type: 'movie' | 'tv', 
-  tmdbId: string | number, 
-  season?: string | number, 
-  episode?: string | number
+  sourceId: SourceId,
+  type: 'movie' | 'tv',
+  tmdbId: string | number,
+  season: string | number = 1,
+  episode: string | number = 1,
+  /** Seconds to start at. Only VidFast supports this. */
+  startAt = 0
 ): string => {
-  const s = season || '1';
-  const e = episode || '1';
-
-  const patterns: Record<SourceId, { movie: string; tv: string }> = {
-    vidfast: {
-      movie: `https://vidfast.pro/movie/${tmdbId}`,
-      tv: `https://vidfast.pro/tv/${tmdbId}/${s}/${e}`
-    },
-    vidsrc_me: {
-      movie: `https://vidsrc.me/embed/movie/${tmdbId}`,
-      tv: `https://vidsrc.me/embed/tv/${tmdbId}/${s}/${e}`
-    },
-    vidking: {
-      movie: `https://www.vidking.net/embed/movie/${tmdbId}?color=E50914`,
-      tv: `https://www.vidking.net/embed/tv/${tmdbId}/${s}/${e}?color=E50914`
-    },
-    vidsrc_cc: {
-      movie: `https://vidsrc.cc/v2/embed/movie/${tmdbId}`,
-      tv: `https://vidsrc.cc/v2/embed/tv/${tmdbId}/${s}/${e}`
-    },
-    twoembed: {
-      movie: `https://www.2embed.cc/embed/${tmdbId}`,
-      tv: `https://www.2embed.cc/embedtv/${tmdbId}&s=${s}&e=${e}`
-    },
-    superembed: {
-      movie: `https://multiembed.mov/?video_id=${tmdbId}&tmdb=1`,
-      tv: `https://multiembed.mov/?video_id=${tmdbId}&tmdb=1&s=${s}&e=${e}`
+  const isTv = type === 'tv';
+  switch (sourceId) {
+    case 'vidfast': {
+      const path = isTv ? `tv/${tmdbId}/${season}/${episode}` : `movie/${tmdbId}`;
+      return `https://vidfast.pro/${path}?autoPlay=true${startAt > 0 ? `&startAt=${Math.floor(startAt)}` : ''}`;
     }
-  };
-
-  const pattern = patterns[sourceId];
-  return type === 'movie' ? pattern.movie : pattern.tv;
+    case 'vidsrc_me':
+      return `https://vidsrc.me/embed/${isTv ? `tv/${tmdbId}/${season}/${episode}` : `movie/${tmdbId}`}`;
+    case 'superembed':
+      return `https://multiembed.mov/?video_id=${tmdbId}&tmdb=1${isTv ? `&s=${season}&e=${episode}` : ''}`;
+  }
 };

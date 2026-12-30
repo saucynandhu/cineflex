@@ -1,39 +1,29 @@
-import { describe, it, expect } from 'vitest';
-import { getEmbedUrl, SOURCES } from './sources';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { getEmbedUrl, loadPreferredSource, SOURCES } from './sources';
 
-describe('sources.ts', () => {
-  describe('getEmbedUrl', () => {
-    it('uses VidSrc.me as the first source', () => {
-      expect(SOURCES[0]).toEqual({ id: 'vidsrc_me', name: 'VidSrc.me' });
-    });
+describe('getEmbedUrl', () => {
+  it('builds movie and episode addresses for every source', () => {
+    expect(getEmbedUrl('vidfast', 'movie', 123)).toBe('https://vidfast.pro/movie/123?autoPlay=true');
+    expect(getEmbedUrl('vidfast', 'tv', 123, 2, 10)).toBe('https://vidfast.pro/tv/123/2/10?autoPlay=true');
+    expect(getEmbedUrl('vidsrc_me', 'movie', 123)).toBe('https://vidsrc.me/embed/movie/123');
+    expect(getEmbedUrl('vidsrc_me', 'tv', 123, 2, 10)).toBe('https://vidsrc.me/embed/tv/123/2/10');
+    expect(getEmbedUrl('superembed', 'tv', 123, 2, 10)).toBe('https://multiembed.mov/?video_id=123&tmdb=1&s=2&e=10');
+  });
 
-    it('uses VidKing as the second source', () => {
-      expect(SOURCES[1]).toEqual({ id: 'vidking', name: 'VidKing' });
-    });
+  it('defaults to the first episode', () => {
+    expect(getEmbedUrl('vidsrc_me', 'tv', 123)).toBe('https://vidsrc.me/embed/tv/123/1/1');
+  });
 
-    it('generates correct movie URL for vidsrc.me', () => {
-      const url = getEmbedUrl('vidsrc_me', 'movie', 123);
-      expect(url).toBe('https://vidsrc.me/embed/movie/123');
-    });
+  it('starts VidFast at the saved second', () => {
+    expect(getEmbedUrl('vidfast', 'movie', 123, 1, 1, 754.8)).toBe('https://vidfast.pro/movie/123?autoPlay=true&startAt=754');
+  });
+});
 
-    it('generates correct movie URL for vidking', () => {
-      const url = getEmbedUrl('vidking', 'movie', 123);
-      expect(url).toBe('https://www.vidking.net/embed/movie/123?color=E50914');
-    });
+describe('loadPreferredSource', () => {
+  beforeEach(() => localStorage.clear());
 
-    it('generates correct tv URL for vidking', () => {
-      const url = getEmbedUrl('vidking', 'tv', 123, 2, 10);
-      expect(url).toBe('https://www.vidking.net/embed/tv/123/2/10?color=E50914');
-    });
-
-    it('generates correct tv URL for vidsrc.me', () => {
-      const url = getEmbedUrl('vidsrc_me', 'tv', 123, 2, 10);
-      expect(url).toBe('https://vidsrc.me/embed/tv/123/2/10');
-    });
-
-    it('uses defaults for season and episode if not provided', () => {
-      const url = getEmbedUrl('vidsrc_me', 'tv', 123);
-      expect(url).toBe('https://vidsrc.me/embed/tv/123/1/1');
-    });
+  it('falls back to the default when the saved source was removed', () => {
+    localStorage.setItem('cineflex-source', 'vidking');
+    expect(loadPreferredSource()).toBe(SOURCES[0].id);
   });
 });

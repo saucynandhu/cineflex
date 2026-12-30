@@ -53,9 +53,9 @@ interface UserListsData {
   watched: WatchedItem[];
 }
 
-const MAX_CONTINUE_WATCHING = 20;
-const MAX_WATCH_LATER = 100;
-const MAX_WATCHED = 200;
+export const MAX_CONTINUE_WATCHING = 20;
+export const MAX_WATCH_LATER = 1000;
+export const MAX_WATCHED = 1000;
 
 const STORE_KEY = 'cineflex-user-lists';
 const LEGACY_KEYS = {

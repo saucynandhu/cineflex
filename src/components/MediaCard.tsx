@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, Plus, Check, X, Play, Star } from 'lucide-react';
 import { getImageUrl } from '../lib/tmdb';
+import ProgressBar from './ProgressBar';
 import { useListToggle } from '../hooks/useListToggle';
 import { cn, isUpcoming } from '../lib/utils';
 import { getDetailPath, getMediaType, getTitle, getWatchPath, getYear, isStoredItem } from '../lib/media';
+import { progressKey, useProgressStore } from '../store/useProgressStore';
 import { MediaCardItem } from '../types/tmdb';
 
 interface MediaCardProps {
@@ -33,6 +35,11 @@ export default function MediaCard({ item, type, listType, onRemove, fluid }: Med
     ? `S${item.season} E${item.episode}${item.episodeName ? ` · ${item.episodeName}` : ''}`
     : null;
 
+  const showProgress = stored && (listType === 'continue_watching' || listType === 'watched');
+  const progress = useProgressStore((state) => showProgress
+    ? state.progress[progressKey(mediaType, id, item.season, item.episode)]
+    : undefined);
+
   const detailPath = getDetailPath(mediaType, id);
   const watchPath = getWatchPath(mediaType, id, (stored && item.season) || 1, (stored && item.episode) || 1);
   const mainPath = listType === 'continue_watching' ? watchPath : detailPath;
@@ -55,6 +62,7 @@ export default function MediaCard({ item, type, listType, onRemove, fluid }: Med
             <span className="card__fallback">{title}</span>
           )}
           <span className="card__shade" />
+          {progress && <ProgressBar {...progress} />}
         </Link>
 
         {upcoming && (

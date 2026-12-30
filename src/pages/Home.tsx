@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react';
 import HeroSection from '../components/HeroSection';
 import MediaRow from '../components/MediaRow';
 import * as tmdb from '../lib/tmdb';
+import { recentTitles, withoutWatched } from '../lib/personal';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useNewEpisodes } from '../hooks/useNewEpisodes';
 import { useUserLists } from '../hooks/useUserLists';
 import { MediaBase } from '../types/tmdb';
 
@@ -36,7 +38,8 @@ const SECTIONS: SectionConfig[] = [
 
 export default function Home() {
   const [genreMap, setGenreMap] = useState<Record<number, string>>({});
-  const { continueWatching, removeFromContinueWatching } = useUserLists();
+  const { continueWatching, watched, removeFromContinueWatching } = useUserLists();
+  const newEpisodes = useNewEpisodes();
   useDocumentTitle();
 
   useEffect(() => {
@@ -49,6 +52,13 @@ export default function Home() {
       .catch(console.error);
     return () => { active = false; };
   }, []);
+
+  const recommendations: SectionConfig[] = recentTitles(watched, 2).map(({ type, tmdbId, title }) => ({
+    title: `Because you watched ${title}`,
+    type,
+    fetchFn: async () => withoutWatched(await tmdb.getRecommendations(type, tmdbId), watched, type),
+  }));
+  const [trending, ...otherSections] = SECTIONS;
 
   return (
     <div className="pb-20">
@@ -64,7 +74,8 @@ export default function Home() {
             onRemove={removeFromContinueWatching}
           />
         )}
-        {SECTIONS.map((section) => <MediaRow key={section.title} {...section} />)}
+        {newEpisodes.length > 0 && <MediaRow title="New Episodes" items={newEpisodes} type="tv" />}
+        {[trending, ...recommendations, ...otherSections].map((section) => <MediaRow key={section.title} {...section} />)}
       </div>
     </div>
   );

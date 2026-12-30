@@ -35,7 +35,7 @@ export default function Privacy() {
             <div className="p-6 bg-white/5 rounded-2xl border border-white/5 space-y-4">
               <Lock className="text-green-500" />
               <h3 className="font-bold">Local Storage</h3>
-              <p className="text-sm text-gray-500">Your "My List" and preferences are saved exclusively in your browser's local storage.</p>
+              <p className="text-sm text-gray-500">Your list, watch history and playback positions are saved only in your browser, unless you export a backup file yourself.</p>
             </div>
             <div className="p-6 bg-white/5 rounded-2xl border border-white/5 space-y-4">
               <Globe className="text-purple-500" />

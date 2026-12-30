@@ -216,7 +216,7 @@ function DetailView({ type, id, data, logo }: DetailViewProps) {
             ) : (
               <Link to={getWatchPath(type, id, season, progress?.episode || 1)} className="btn btn-primary">
                 <Play size={22} fill="currentColor" />
-                {isTv && progress ? `Resume S${season} E${progress.episode || 1}` : 'Play'}
+                {!progress ? 'Play' : isTv ? `Resume S${season} E${progress.episode || 1}` : 'Resume'}
               </Link>
             )}
             <button type="button" onClick={toggle} aria-pressed={inList} className="btn btn-secondary">

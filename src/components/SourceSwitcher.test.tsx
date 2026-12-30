@@ -12,17 +12,16 @@ describe('SourceSwitcher', () => {
     const select = screen.getByLabelText('Video source');
     expect(select).toBeInTheDocument();
 
-    // Should have 6 options (vidsrc_me, vidking, vidsrc_cc, vidfast, twoembed, superembed)
-    expect(select.querySelectorAll('option')).toHaveLength(6);
+    expect([...select.querySelectorAll('option')].map((option) => option.textContent)).toEqual(['VidFast', 'VidSrc.me', 'SuperEmbed']);
   });
 
   it('displays the correct active source', () => {
     render(
-      <SourceSwitcher activeSource="vidking" onSourceChange={vi.fn()} />
+      <SourceSwitcher activeSource="superembed" onSourceChange={vi.fn()} />
     );
 
     const select = screen.getByLabelText('Video source') as HTMLSelectElement;
-    expect(select.value).toBe('vidking');
+    expect(select.value).toBe('superembed');
   });
 
   it('calls onSourceChange when a different source is selected', async () => {
@@ -34,8 +33,8 @@ describe('SourceSwitcher', () => {
     );
 
     const select = screen.getByLabelText('Video source');
-    await user.selectOptions(select, 'vidking');
+    await user.selectOptions(select, 'superembed');
 
-    expect(handleChange).toHaveBeenCalledWith('vidking');
+    expect(handleChange).toHaveBeenCalledWith('superembed');
   });
 });

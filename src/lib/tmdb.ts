@@ -10,6 +10,7 @@ import {
   Cast
 } from '../types/tmdb';
 import { dedupeMedia } from './media';
+import type { ShowStatus } from './personal';
 
 export interface PagedMedia {
   results: MediaBase[];
@@ -160,6 +161,17 @@ export const getDetails = async (type: 'movie' | 'tv', id: string | number): Pro
   const { data } = await api.get(`/${type}/${id}`, {
     params: { append_to_response: 'credits,videos,recommendations,similar' },
   });
+  return data;
+};
+
+export const getRecommendations = async (type: 'movie' | 'tv', id: string | number): Promise<MediaBase[]> => {
+  const { data } = await api.get(`/${type}/${id}/recommendations`);
+  return data.results;
+};
+
+/** Basic show info, including the latest episode that aired. */
+export const getShowStatus = async (id: string | number): Promise<ShowStatus> => {
+  const { data } = await api.get(`/tv/${id}`);
   return data;
 };
 

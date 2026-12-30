@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Bookmark, History } from 'lucide-react';
+import BackupControls from '../components/BackupControls';
 import MediaCard from '../components/MediaCard';
 import { GRID_CLASS } from '../components/MediaGrid';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -82,6 +83,8 @@ export default function MyList() {
           <Link to="/" className="btn btn-primary mt-7">Browse titles</Link>
         </div>
       )}
+
+      <BackupControls />
     </div>
   );
 }

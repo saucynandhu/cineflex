@@ -1,5 +1,52 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/movie/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|Discordbot|TelegramBot|Slackbot|LinkedInBot|Pinterest|redditbot|SkypeUriPreview|Bluesky|Mastodon).*"
+        }
+      ],
+      "destination": "/api/preview?type=movie&id=:id"
+    },
+    {
+      "source": "/tv/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|Discordbot|TelegramBot|Slackbot|LinkedInBot|Pinterest|redditbot|SkypeUriPreview|Bluesky|Mastodon).*"
+        }
+      ],
+      "destination": "/api/preview?type=tv&id=:id"
+    },
+    {
+      "source": "/watch/movie/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|Discordbot|TelegramBot|Slackbot|LinkedInBot|Pinterest|redditbot|SkypeUriPreview|Bluesky|Mastodon).*"
+        }
+      ],
+      "destination": "/api/preview?type=movie&id=:id"
+    },
+    {
+      "source": "/watch/tv/:id/:rest*",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|Discordbot|TelegramBot|Slackbot|LinkedInBot|Pinterest|redditbot|SkypeUriPreview|Bluesky|Mastodon).*"
+        }
+      ],
+      "destination": "/api/preview?type=tv&id=:id"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }
