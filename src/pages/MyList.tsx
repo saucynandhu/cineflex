@@ -7,11 +7,12 @@ import { GRID_CLASS } from '../components/MediaGrid';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useUserLists } from '../hooks/useUserLists';
 import { useToastStore } from '../store/useToastStore';
+import { useUserListsStore } from '../store/useUserListsStore';
 
 export default function MyList() {
   const [searchParams, setSearchParams] = useSearchParams();
   const showHistory = searchParams.get('tab') === 'history';
-  const { watchLater, watched, removeFromWatched, setWatched } = useUserLists();
+  const { watchLater, watched, finished, removeFromWatched, removeFromFinished } = useUserLists();
   const showToast = useToastStore((state) => state.show);
   useDocumentTitle(showHistory ? 'Watch history' : 'My List');
 
@@ -25,9 +26,9 @@ export default function MyList() {
   }, [watched]);
 
   const removeWithUndo = (message: string, remove: () => void) => {
-    const before = watched;
+    const before = { watched, finished };
     remove();
-    showToast(message, () => setWatched(before));
+    showToast(message, () => useUserListsStore.setState(before));
   };
 
   const items = showHistory ? history : watchLater;
@@ -50,7 +51,7 @@ export default function MyList() {
           <button
             type="button"
             className="pb-3 text-sm font-semibold text-white/60 transition-colors hover:text-white"
-            onClick={() => removeWithUndo('Watch history cleared', () => setWatched([]))}
+            onClick={() => removeWithUndo('Watch history cleared', () => useUserListsStore.setState({ watched: [], finished: [] }))}
           >
             Clear history
           </button>
@@ -65,7 +66,10 @@ export default function MyList() {
               item={item}
               listType={showHistory ? 'watched' : 'watch_later'}
               onRemove={showHistory
-                ? (id, type) => removeWithUndo(`Removed ${item.title} from history`, () => removeFromWatched(id, type))
+                ? (id, type) => removeWithUndo(`Removed ${item.title} from history`, () => {
+                  removeFromWatched(id, type);
+                  removeFromFinished(id, type);
+                })
                 : undefined}
               fluid
             />

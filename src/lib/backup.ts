@@ -7,6 +7,7 @@ export interface BackupData {
   watchLater: ListItem[];
   continueWatching: ContinueWatchingItem[];
   watched: WatchedItem[];
+  finished: WatchedItem[];
   progress: ProgressMap;
 }
 
@@ -69,6 +70,8 @@ export function parseBackup(json: string): BackupData | null {
     watchLater: readList(raw.watchLater).map(({ watchedAt: _w, season: _s, episode: _e, ...item }) => item),
     continueWatching: readList(raw.continueWatching),
     watched: readList(raw.watched),
+    // Missing from backups made before 2.7.0.
+    finished: readList(raw.finished),
     progress,
   };
 }
@@ -92,9 +95,15 @@ export function mergeBackup(current: BackupData, incoming: BackupData): BackupDa
     if (!progress[key] || value.updatedAt > progress[key].updatedAt) progress[key] = value;
   }
 
+  const finished = mergeList<WatchedItem>(current.finished, incoming.finished, title, watchedAt, MAX_WATCHED);
+  const finishedAt = new Map(finished.map((item) => [title(item), watchedAt(item)]));
+
   return {
     watchLater: mergeList<ListItem>(current.watchLater, incoming.watchLater, title, (item) => item.addedAt || 0, MAX_WATCH_LATER),
-    continueWatching: mergeList<ContinueWatchingItem>(current.continueWatching, incoming.continueWatching, title, watchedAt, MAX_CONTINUE_WATCHING),
+    continueWatching: mergeList<ContinueWatchingItem>(current.continueWatching, incoming.continueWatching, title, watchedAt, MAX_CONTINUE_WATCHING)
+      // Finished on one device after being started on the other.
+      .filter((item) => watchedAt(item) > (finishedAt.get(title(item)) ?? -1)),
+    finished,
     watched: mergeList<WatchedItem>(current.watched, incoming.watched, (item) => `${title(item)}-${item.season ?? ''}-${item.episode ?? ''}`, watchedAt, MAX_WATCHED),
     progress: trimProgress(progress),
   };

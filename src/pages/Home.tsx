@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import HeroSection from '../components/HeroSection';
 import MediaRow from '../components/MediaRow';
 import * as tmdb from '../lib/tmdb';
-import { recentTitles, withoutWatched } from '../lib/personal';
+import { moviesToRetire, recentTitles, watchAgain, withoutWatched } from '../lib/personal';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useNewEpisodes } from '../hooks/useNewEpisodes';
 import { useUserLists } from '../hooks/useUserLists';
+import { progressKey, useProgressStore } from '../store/useProgressStore';
 import { MediaBase } from '../types/tmdb';
 
 interface SectionConfig {
@@ -38,9 +39,18 @@ const SECTIONS: SectionConfig[] = [
 
 export default function Home() {
   const [genreMap, setGenreMap] = useState<Record<number, string>>({});
-  const { continueWatching, watched, removeFromContinueWatching } = useUserLists();
+  const { continueWatching, watched, finished, removeFromContinueWatching, finishTitle, removeFromFinished } = useUserLists();
   const newEpisodes = useNewEpisodes();
   useDocumentTitle();
+
+  // Before the first paint, so nobody sees a card disappear.
+  useLayoutEffect(() => {
+    const { progress, clear } = useProgressStore.getState();
+    for (const { tmdbId, lastWatched } of moviesToRetire(continueWatching, progress)) {
+      finishTitle(tmdbId, 'movie', lastWatched);
+      clear(progressKey('movie', tmdbId));
+    }
+  }, [continueWatching, finishTitle]);
 
   useEffect(() => {
     let active = true;
@@ -59,6 +69,7 @@ export default function Home() {
     fetchFn: async () => withoutWatched(await tmdb.getRecommendations(type, tmdbId), watched, type),
   }));
   const [trending, ...otherSections] = SECTIONS;
+  const finishedTitles = watchAgain(finished, continueWatching, 20);
 
   return (
     <div className="pb-20">
@@ -75,6 +86,9 @@ export default function Home() {
           />
         )}
         {newEpisodes.length > 0 && <MediaRow title="New Episodes" items={newEpisodes} type="tv" />}
+        {finishedTitles.length > 0 && (
+          <MediaRow title="Watch Again" items={finishedTitles} type="all" onRemove={removeFromFinished} />
+        )}
         {[trending, ...recommendations, ...otherSections].map((section) => <MediaRow key={section.title} {...section} />)}
       </div>
     </div>

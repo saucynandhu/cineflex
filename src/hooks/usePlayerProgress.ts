@@ -1,6 +1,6 @@
 import { RefObject, useEffect, useRef } from 'react';
 import { MediaType } from '../lib/media';
-import { isFinished, progressKey, useProgressStore } from '../store/useProgressStore';
+import { isFinished, isWorthResuming, MIN_RESUME_SECONDS, progressKey, useProgressStore } from '../store/useProgressStore';
 
 const SAVE_EVERY_MS = 5000;
 
@@ -50,6 +50,8 @@ interface Playing {
 
 interface PlayerCallbacks {
   onFinished: () => void;
+  /** The viewer went back into the video after reaching the end. */
+  onRewound: () => void;
   /** The player moved to another episode by itself, e.g. with its own Next button. */
   onEpisodeChange: (season: number, episode: number) => void;
 }
@@ -105,16 +107,22 @@ export function usePlayerProgress(
         return;
       }
 
-      if (isFinished(position.time, position.duration)) {
-        latest = null;
+      if (isFinished(type, position.time, position.duration)) {
         if (!finished) {
           finished = true;
-          clear(key);
           callbacksRef.current.onFinished();
         }
-        return;
+        if (!isWorthResuming(position.time, position.duration)) {
+          latest = null;
+          if (useProgressStore.getState().progress[key]) clear(key);
+          return;
+        }
+      } else if (finished) {
+        // Players can jump to 0 when a video ends, which isn't watching it again.
+        if (position.time < MIN_RESUME_SECONDS) return;
+        finished = false;
+        callbacksRef.current.onRewound();
       }
-      finished = false;
       latest = position;
       if (position.event === 'pause' || Date.now() - savedAt >= SAVE_EVERY_MS) flush();
     };

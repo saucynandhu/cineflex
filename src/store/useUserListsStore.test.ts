@@ -8,6 +8,7 @@ const resetStore = () => {
     continueWatching: [],
     watchLater: [],
     watched: [],
+    finished: [],
   });
   // resetStore triggers the Zustand persist middleware which writes the
   // store key back to localStorage.  Remove it so that tests exercising
@@ -107,5 +108,20 @@ describe('useUserListsStore', () => {
       tmdbId: 303,
       title: 'Old Movie',
     });
+  });
+
+  it('moves finished titles out of Continue Watching, latest first', () => {
+    const { addToContinueWatching, finishTitle } = useUserListsStore.getState();
+    addToContinueWatching({ ...movieItem(1), watchedAt: 0 });
+    addToContinueWatching({ ...tvWatchedItem(2, 5, 16), episodeName: 'Felina' });
+    addToContinueWatching({ ...movieItem(3), watchedAt: 0 });
+    finishTitle(1, 'movie', 100);
+    finishTitle(2, 'tv', 300);
+    finishTitle(3, 'movie', 200);
+    finishTitle(99, 'movie');
+    const { continueWatching, finished } = useUserListsStore.getState();
+    expect(continueWatching).toEqual([]);
+    expect(finished.map((item) => item.tmdbId)).toEqual([2, 3, 1]);
+    expect(finished[0].season).toBeUndefined();
   });
 });

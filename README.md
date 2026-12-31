@@ -10,6 +10,7 @@ A personal Netflix-style streaming frontend built with React 19, Vite, and TMDB.
 - **Browse Trending & Top Rated**: Explore the latest and greatest in movies and TV shows.
 - **Search**: Find titles, actors or directors, filter by type, and keep scrolling for more.
 - **Intelligent Lazy Loading**: Optimized performance with rows that only fetch data when visible.
+- **Watch Again**: Finished titles leave Continue Watching for their own row, latest first.
 - **My List & Watch History**: Saved in your browser, with undo when you remove something.
 - **Source Switcher**: Switch between video providers; your choice is remembered for each season and movie.
 - **Episode Picker**: Jump to any episode or season from inside the player.

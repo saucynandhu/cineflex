@@ -1,5 +1,20 @@
 # Cineflex — Change Log
 
+## [2027-01-01] — Watch Again (2.7.0)
+### Changes Made:
+- Finished movies, and series with no next episode, move from Continue Watching to a new Watch Again row, latest first.
+- A movie counts as finished in its last 8%, at most 10 minutes. Episodes keep their last 5%.
+- The place in a movie's last scenes is kept for a day, in case you stop before the real ending.
+- Movies at least 75% watched and untouched for 30 days also move to Watch Again.
+- New Episodes also covers shows you've caught up on.
+- Clearing history clears Watch Again. Backups include it.
+
+### Known Issues / Left To Do:
+- VidSrc.me and SuperEmbed report no position, so titles played there can't be marked finished.
+
+### Branch:
+- feat/watch-again
+
 ## [2026-12-31] — Follow the player's episode (2.6.1)
 ### Changes Made:
 - Using VidFast's own Next button now updates the page, Continue Watching, history and saved position.

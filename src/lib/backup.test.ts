@@ -6,6 +6,7 @@ const data: BackupData = {
   watchLater: [movie(1, 10)],
   continueWatching: [{ ...movie(2, 5), watchedAt: 50 }],
   watched: [{ ...movie(3, 5), type: 'tv', season: 1, episode: 2, watchedAt: 60 }],
+  finished: [{ ...movie(5, 5), watchedAt: 40 }],
   progress: { 'movie-2': { time: 100, duration: 1000, updatedAt: 50 } },
 };
 
@@ -35,6 +36,7 @@ describe('backup', () => {
       watchLater: [movie(9, 99), movie(1, 1)],
       continueWatching: [{ ...movie(2, 5), watchedAt: 80 }],
       watched: [{ ...movie(3, 5), type: 'tv', season: 1, episode: 3, watchedAt: 70 }],
+      finished: [],
       progress: { 'movie-2': { time: 1, duration: 1000, updatedAt: 1 } },
     });
     expect(merged.watchLater.map((item) => item.tmdbId)).toEqual([9, 1]);
@@ -42,5 +44,16 @@ describe('backup', () => {
     expect(merged.continueWatching[0].watchedAt).toBe(80);
     expect(merged.watched.map((item) => item.episode)).toEqual([3, 2]);
     expect(merged.progress['movie-2'].time).toBe(100);
+  });
+
+  it('drops a title from Continue Watching when the other device finished it later', () => {
+    const merged = mergeBackup(data, { ...data, continueWatching: [], finished: [{ ...movie(2, 5), watchedAt: 90 }] });
+    expect(merged.continueWatching).toEqual([]);
+    expect(merged.finished.map((item) => item.tmdbId)).toEqual([2, 5]);
+  });
+
+  it('reads backups made before finished titles existed', () => {
+    const { finished: _f, ...old } = data;
+    expect(parseBackup(serializeBackup(old as BackupData))?.finished).toEqual([]);
   });
 });

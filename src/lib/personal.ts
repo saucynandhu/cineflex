@@ -1,9 +1,12 @@
 import { getMediaType, MediaType } from './media';
 import { isUpcoming, parseDate } from './utils';
-import { ListItem, WatchedItem } from '../store/useUserListsStore';
+import { isFinished, progressKey, ProgressMap } from '../store/useProgressStore';
+import { ContinueWatchingItem, ListItem, WatchedItem } from '../store/useUserListsStore';
 import { MediaBase, StoredMediaItem } from '../types/tmdb';
 
 const NEW_EPISODE_DAYS = 14;
+const ABANDONED_DAYS = 30;
+const MOSTLY_WATCHED_FRACTION = 0.75;
 
 export interface ShowStatus {
   last_episode_to_air?: {
@@ -33,6 +36,27 @@ export function recentTitles(watched: WatchedItem[], count: number): WatchedItem
 export function withoutWatched(items: MediaBase[], watched: WatchedItem[], fallbackType: MediaType): MediaBase[] {
   const seen = new Set(watched.map((item) => mediaKey(item.type, Number(item.tmdbId))));
   return items.filter((item) => !seen.has(mediaKey(getMediaType(item, fallbackType), item.id)));
+}
+
+/**
+ * Movies left in Continue Watching that are as good as watched: at the credits, or at least 75% in
+ * and untouched for a month. Series stay, since removing one would lose the viewer's place in it.
+ */
+export function moviesToRetire(continueWatching: ContinueWatchingItem[], progress: ProgressMap, now = Date.now()) {
+  return continueWatching.flatMap((item) => {
+    const position = item.type === 'movie' && progress[progressKey('movie', item.tmdbId)];
+    if (!position) return [];
+    const { time, duration, updatedAt } = position;
+    const lastWatched = Math.max(item.watchedAt || 0, updatedAt);
+    const abandoned = time / duration >= MOSTLY_WATCHED_FRACTION && now - lastWatched >= ABANDONED_DAYS * 86_400_000;
+    return abandoned || isFinished('movie', time, duration) ? [{ tmdbId: Number(item.tmdbId), lastWatched }] : [];
+  });
+}
+
+/** Finished titles, leaving out any being watched again right now. */
+export function watchAgain(finished: WatchedItem[], continueWatching: ListItem[], count: number): WatchedItem[] {
+  const current = new Set(continueWatching.map((item) => mediaKey(item.type, Number(item.tmdbId))));
+  return finished.filter((item) => !current.has(mediaKey(item.type, Number(item.tmdbId)))).slice(0, count);
 }
 
 /** The show's latest episode as a card, if it aired in the last two weeks and hasn't been watched. */

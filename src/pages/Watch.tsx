@@ -12,7 +12,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { usePlayerProgress } from '../hooks/usePlayerProgress';
 import { useSeasonEpisodes } from '../hooks/useSeasonEpisodes';
 import { useUserLists } from '../hooks/useUserLists';
-import { progressKey, useProgressStore } from '../store/useProgressStore';
+import { getResumeTime, progressKey, useProgressStore } from '../store/useProgressStore';
+import { ContinueWatchingItem } from '../store/useUserListsStore';
 import { MediaDetails } from '../types/tmdb';
 
 /** Some players never report that they loaded, so don't cover them for longer than this. */
@@ -39,9 +40,10 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const { addToContinueWatching, addToWatched, updateContinueWatching, removeFromContinueWatching } = useUserLists();
+  const { addToContinueWatching, addToWatched, updateContinueWatching, finishTitle } = useUserLists();
   const { episodes } = useSeasonEpisodes(isTv ? id : undefined, isTv ? season : null);
   const episodeName = episodes?.find((item) => item.episode_number === episode)?.name;
+  const entryRef = useRef<ContinueWatchingItem | null>(null);
   const episodeNameRef = useRef(episodeName);
   episodeNameRef.current = episodeName;
   // What the iframe loads. Worked out once per video: following the saved position live would
@@ -53,7 +55,7 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
     if (keptPlayer.current?.videoKey === videoKey) return keptPlayer.current.player;
     keptPlayer.current = null;
     const saved = useProgressStore.getState().progress[progressKey(type, id, season, episode)];
-    return { key: ++loadCount.current, url: getEmbedUrl(source, type, id, season, episode, saved?.time) };
+    return { key: ++loadCount.current, url: getEmbedUrl(source, type, id, season, episode, getResumeTime(type, saved)) };
   }, [source, type, id, season, episode]);
 
   const title = media ? getTitle(media) : undefined;
@@ -62,6 +64,7 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
   // The player only needs the id, so it starts without waiting for this.
   useEffect(() => {
     let active = true;
+    entryRef.current = null;
     Promise.all([
       tmdb.getDetails(type, id),
       tmdb.getExternalIds(type, id).catch(() => null),
@@ -82,6 +85,7 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
         season: isTv ? season : undefined,
         episode: isTv ? episode : undefined,
       };
+      entryRef.current = entry;
       addToWatched(entry);
       // The name may already be known, and the effect below only runs when it changes.
       addToContinueWatching({ ...entry, episodeName: episodeNameRef.current });
@@ -123,11 +127,14 @@ export default function Watch({ type }: { type: 'movie' | 'tv' }) {
         : null;
   const next = nextTarget && (() => goTo(nextTarget.season, nextTarget.episode));
 
-  // Once finished, Continue Watching moves on to the next episode or drops the title.
+  // Once finished, Continue Watching moves on to the next episode, or the title moves to Watch Again.
   usePlayerProgress(iframeRef, { type, id, season, episode }, {
     onFinished: () => {
       if (nextTarget) updateContinueWatching(Number(id), 'tv', nextTarget.season, nextTarget.episode, nextTarget.name);
-      else if (!isTv || (episodes && media)) removeFromContinueWatching(Number(id), type);
+      else if (!isTv || (episodes && media)) finishTitle(Number(id), type);
+    },
+    onRewound: () => {
+      if (entryRef.current) addToContinueWatching({ ...entryRef.current, episodeName });
     },
     onEpisodeChange: (newSeason, newEpisode) => {
       keptPlayer.current = { videoKey: `${source}-${progressKey('tv', id, newSeason, newEpisode)}`, player };

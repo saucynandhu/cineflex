@@ -8,18 +8,18 @@ import { useUserLists } from './useUserLists';
 /** Each show costs a request, so only the most recent ones are checked. */
 const MAX_SHOWS = 20;
 
-/** Fresh, unwatched episodes of shows in My List or Continue Watching. */
+/** Fresh, unwatched episodes of shows in My List, Continue Watching or already caught up on. */
 export function useNewEpisodes(): StoredMediaItem[] {
-  const { watchLater, continueWatching, watched } = useUserLists();
+  const { watchLater, continueWatching, watched, finished } = useUserLists();
   const [statuses, setStatuses] = useState<Record<number, ShowStatus>>({});
 
   const shows = useMemo(() => {
     const byId = new Map<number, ListItem>();
-    for (const item of [...continueWatching, ...watchLater]) {
+    for (const item of [...continueWatching, ...watchLater, ...finished]) {
       if (item.type === 'tv' && !byId.has(Number(item.tmdbId))) byId.set(Number(item.tmdbId), item);
     }
     return [...byId.values()].slice(0, MAX_SHOWS);
-  }, [continueWatching, watchLater]);
+  }, [continueWatching, watchLater, finished]);
 
   const ids = shows.map((show) => show.tmdbId).join(',');
   useEffect(() => {

@@ -8,8 +8,8 @@ import { useUserListsStore } from '../store/useUserListsStore';
 const BUTTON = 'inline-flex h-10 items-center gap-2 rounded border border-white/30 px-4 text-sm font-semibold transition-colors hover:border-white disabled:pointer-events-none disabled:opacity-40';
 
 function readCurrent(): BackupData {
-  const { watchLater, continueWatching, watched } = useUserListsStore.getState();
-  return { watchLater, continueWatching, watched, progress: useProgressStore.getState().progress };
+  const { watchLater, continueWatching, watched, finished } = useUserListsStore.getState();
+  return { watchLater, continueWatching, watched, finished, progress: useProgressStore.getState().progress };
 }
 
 function apply({ progress, ...lists }: BackupData) {

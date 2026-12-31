@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { usePlayerProgress } from './usePlayerProgress';
 import { useProgressStore } from '../store/useProgressStore';
 
-const callbacks = () => ({ onFinished: vi.fn(), onEpisodeChange: vi.fn() });
+const callbacks = () => ({ onFinished: vi.fn(), onRewound: vi.fn(), onEpisodeChange: vi.fn() });
 const frame = {} as Window;
 const iframeRef = { current: { contentWindow: frame } as HTMLIFrameElement };
 const episode = { type: 'tv' as const, id: '1396', season: 1, episode: 2 };
@@ -47,6 +47,31 @@ describe('usePlayerProgress', () => {
     send(970);
     expect(saved()).toBeUndefined();
     expect(onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the place in the last scene of a movie that already counts as finished', () => {
+    const onFinished = vi.fn();
+    const movie = { type: 'movie' as const, id: '1396', season: 1, episode: 1 };
+    renderHook(() => usePlayerProgress(iframeRef, movie, { ...callbacks(), onFinished }));
+    const position = () => useProgressStore.getState().progress['movie-1396']?.time;
+    send(925);
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(position()).toBe(925);
+    send(960);
+    expect(position()).toBeUndefined();
+    expect(onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports going back into a finished video, but not the jump to 0 at the end', () => {
+    const onRewound = vi.fn();
+    renderHook(() => usePlayerProgress(iframeRef, episode, { ...callbacks(), onRewound }));
+    send(960);
+    send(0);
+    expect(onRewound).not.toHaveBeenCalled();
+    send(400);
+    send(401);
+    expect(onRewound).toHaveBeenCalledTimes(1);
+    expect(saved()?.time).toBe(400);
   });
 
   it('reports once when the player moves to another episode, without saving it here', () => {
