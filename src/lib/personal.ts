@@ -60,14 +60,18 @@ export function watchAgain(finished: WatchedItem[], continueWatching: ListItem[]
 }
 
 /** The show's latest episode as a card, if it aired in the last two weeks and hasn't been watched. */
-export function toNewEpisode(show: ListItem, status: ShowStatus, watched: WatchedItem[], now = Date.now()): StoredMediaItem | null {
+export function toNewEpisode(show: ListItem, status: ShowStatus, watched: WatchedItem[], finished: WatchedItem[] = [], now = Date.now()): StoredMediaItem | null {
   const latest = status.last_episode_to_air;
   const aired = parseDate(latest?.air_date);
   if (!latest || !aired || latest.season_number < 1 || isUpcoming(latest.air_date)) return null;
   if (now - aired.getTime() > NEW_EPISODE_DAYS * 86_400_000) return null;
   const seen = watched.some((item) => item.type === 'tv' && Number(item.tmdbId) === Number(show.tmdbId)
     && Number(item.season) === latest.season_number && Number(item.episode) === latest.episode_number);
-  if (seen) return null;
+  // Finished after this episode was out, so it's been watched even if history doesn't list it.
+  // Only the date is known, so the day it aired doesn't count.
+  const done = finished.some((item) => item.type === 'tv' && Number(item.tmdbId) === Number(show.tmdbId)
+    && item.watchedAt >= aired.getTime() + 86_400_000);
+  if (seen || done) return null;
   return {
     ...show,
     season: latest.season_number,

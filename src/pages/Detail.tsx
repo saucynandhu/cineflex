@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Play, Plus, Star, Check, Calendar } from 'lucide-react';
+import { Play, Plus, Star, Check, CheckCheck, Calendar } from 'lucide-react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import * as tmdb from '../lib/tmdb';
 import { getImageUrl } from '../lib/tmdb';
@@ -14,6 +14,7 @@ import MediaCard from '../components/MediaCard';
 import { GRID_CLASS } from '../components/MediaGrid';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useListToggle } from '../hooks/useListToggle';
+import { useMarkWatched } from '../hooks/useMarkWatched';
 import { useUserLists } from '../hooks/useUserLists';
 import { DetailTab, MediaDetails } from '../types/tmdb';
 
@@ -106,6 +107,7 @@ function DetailView({ type, id, data, logo }: DetailViewProps) {
   const [logoFailed, setLogoFailed] = useState(false);
   const [trailerAllowed] = useState(canPlayTrailer);
   const { inList, toggle } = useListToggle(data, type);
+  const markWatched = useMarkWatched();
   const { continueWatching } = useUserLists();
   useDocumentTitle(title);
 
@@ -222,6 +224,11 @@ function DetailView({ type, id, data, logo }: DetailViewProps) {
             <button type="button" onClick={toggle} aria-pressed={inList} className="btn btn-secondary">
               {inList ? <Check size={22} /> : <Plus size={22} />} My List
             </button>
+            {progress && (
+              <button type="button" onClick={() => markWatched(data.id, type, title)} className="btn btn-secondary">
+                <CheckCheck size={22} /> {isTv ? 'Mark series as watched' : 'Mark as watched'}
+              </button>
+            )}
           </div>
         </motion.div>
       </section>

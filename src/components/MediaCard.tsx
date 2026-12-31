@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, Plus, Check, X, Play, Star } from 'lucide-react';
+import { Calendar, Plus, Check, CheckCheck, X, Play, Star } from 'lucide-react';
 import { getImageUrl } from '../lib/tmdb';
 import ProgressBar from './ProgressBar';
 import { useListToggle } from '../hooks/useListToggle';
+import { useMarkWatched } from '../hooks/useMarkWatched';
 import { cn, isUpcoming } from '../lib/utils';
 import { getDetailPath, getMediaType, getTitle, getWatchPath, getYear, isStoredItem } from '../lib/media';
 import { progressKey, useProgressStore } from '../store/useProgressStore';
@@ -22,6 +23,7 @@ interface MediaCardProps {
 export default function MediaCard({ item, type, listType, onRemove, fluid }: MediaCardProps) {
   const mediaType = getMediaType(item, type === 'all' ? undefined : type);
   const { inList, toggle } = useListToggle(item, mediaType);
+  const markWatched = useMarkWatched();
   const [imageState, setImageState] = useState<'loading' | 'loaded' | 'failed'>('loading');
 
   const stored = isStoredItem(item);
@@ -82,6 +84,17 @@ export default function MediaCard({ item, type, listType, onRemove, fluid }: Med
           >
             {inList ? <Check size={18} /> : <Plus size={18} />}
           </button>
+          {listType === 'continue_watching' && (
+            <button
+              type="button"
+              className="card__action-btn"
+              onClick={() => markWatched(id, mediaType, title)}
+              title={mediaType === 'tv' ? 'Mark whole series as watched' : 'Mark as watched'}
+              aria-label={mediaType === 'tv' ? `Mark all of ${title} as watched` : `Mark ${title} as watched`}
+            >
+              <CheckCheck size={18} />
+            </button>
+          )}
           {onRemove && (
             <button
               type="button"

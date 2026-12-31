@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import MediaCard from './MediaCard';
+import { useProgressStore } from '../store/useProgressStore';
+import { useToastStore } from '../store/useToastStore';
+import { useUserListsStore } from '../store/useUserListsStore';
 import { MediaBase, MediaCardItem } from '../types/tmdb';
 
 const toggleWatchLater = vi.fn();
@@ -109,5 +112,27 @@ describe('MediaCard', () => {
     renderCard({ ...baseItem, poster_path: '', backdrop_path: '' });
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.getAllByText('Test Movie').length).toBeGreaterThan(1);
+  });
+
+  it('marks a title as watched from Continue Watching, with undo', async () => {
+    const item = { id: 9, tmdbId: 9, type: 'movie' as const, title: 'Old Film', posterPath: '/p.jpg', year: '2001', addedAt: 1, watchedAt: 5 };
+    const progress = { 'movie-9': { time: 100, duration: 1000, updatedAt: 5 } };
+    useUserListsStore.setState({ continueWatching: [item], finished: [] });
+    useProgressStore.setState({ progress });
+    renderCard(item, { type: 'all', listType: 'continue_watching' });
+    await userEvent.click(screen.getByRole('button', { name: 'Mark Old Film as watched' }));
+    expect(useUserListsStore.getState().continueWatching).toEqual([]);
+    expect(useUserListsStore.getState().finished[0].tmdbId).toBe(9);
+    expect(useProgressStore.getState().progress).toEqual({});
+
+    act(() => useToastStore.getState().onUndo?.());
+    expect(useUserListsStore.getState().continueWatching).toEqual([item]);
+    expect(useUserListsStore.getState().finished).toEqual([]);
+    expect(useProgressStore.getState().progress).toEqual(progress);
+  });
+
+  it('offers marking as watched only in Continue Watching', () => {
+    renderCard(baseItem);
+    expect(screen.queryByRole('button', { name: /as watched/ })).not.toBeInTheDocument();
   });
 });

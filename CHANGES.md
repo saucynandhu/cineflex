@@ -1,5 +1,12 @@
 # Cineflex — Change Log
 
+## [2027-01-01] — Mark as Watched (2.7.1)
+### Changes Made:
+- Continue Watching cards and title pages have a "Mark as watched" button, with undo. It covers VidSrc.me and SuperEmbed, which report no position.
+
+### Branch:
+- feat/mark-watched
+
 ## [2027-01-01] — Watch Again (2.7.0)
 ### Changes Made:
 - Finished movies, and series with no next episode, move from Continue Watching to a new Watch Again row, latest first.
@@ -10,7 +17,7 @@
 - Clearing history clears Watch Again. Backups include it.
 
 ### Known Issues / Left To Do:
-- VidSrc.me and SuperEmbed report no position, so titles played there can't be marked finished.
+- VidSrc.me and SuperEmbed report no position, so titles played there aren't marked finished automatically.
 
 ### Branch:
 - feat/watch-again

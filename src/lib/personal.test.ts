@@ -9,14 +9,20 @@ const now = new Date(2026, 4, 20).getTime();
 const status = (air_date: string) => ({ last_episode_to_air: { air_date, season_number: 2, episode_number: 5, name: 'Five' } });
 
 describe('toNewEpisode', () => {
+  it('skips a show finished after the episode aired, but not before', () => {
+    const finishedOn = (day: number) => [{ ...show, watchedAt: new Date(2026, 4, day, 12).getTime() }];
+    expect(toNewEpisode(show, status('2026-05-15'), [], finishedOn(18), now)).toBeNull();
+    expect(toNewEpisode(show, status('2026-05-15'), [], finishedOn(10), now)).not.toBeNull();
+  });
+
   it('returns a recent, unwatched episode', () => {
-    expect(toNewEpisode(show, status('2026-05-15'), [seen(4)], now)).toMatchObject({ season: 2, episode: 5, episodeName: 'Five' });
+    expect(toNewEpisode(show, status('2026-05-15'), [seen(4)], [], now)).toMatchObject({ season: 2, episode: 5, episodeName: 'Five' });
   });
 
   it('skips old, watched and missing episodes', () => {
-    expect(toNewEpisode(show, status('2026-04-01'), [], now)).toBeNull();
-    expect(toNewEpisode(show, status('2026-05-15'), [seen(5)], now)).toBeNull();
-    expect(toNewEpisode(show, { last_episode_to_air: null }, [], now)).toBeNull();
+    expect(toNewEpisode(show, status('2026-04-01'), [], [], now)).toBeNull();
+    expect(toNewEpisode(show, status('2026-05-15'), [seen(5)], [], now)).toBeNull();
+    expect(toNewEpisode(show, { last_episode_to_air: null }, [], [], now)).toBeNull();
   });
 });
 

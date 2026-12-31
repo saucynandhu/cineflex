@@ -35,7 +35,7 @@ export function useNewEpisodes(): StoredMediaItem[] {
   }, [ids]);
 
   return useMemo(() => shows
-    .map((show) => statuses[Number(show.tmdbId)] && toNewEpisode(show, statuses[Number(show.tmdbId)], watched))
+    .map((show) => statuses[Number(show.tmdbId)] && toNewEpisode(show, statuses[Number(show.tmdbId)], watched, finished))
     .filter((item): item is StoredMediaItem => !!item)
-    .sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0)), [shows, statuses, watched]);
+    .sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0)), [shows, statuses, watched, finished]);
 }
