@@ -35,6 +35,9 @@ const subscribe = (listener: () => void) => {
 /** True when running as an installed app, so there is nothing left to offer. */
 export const useInstalled = () => useSyncExternalStore(subscribe, isStandalone);
 
+/** True inside our own Mac or Android app, which adds its name to the browser's. */
+export const isNativeApp = (userAgent = navigator.userAgent) => userAgent.includes('CineflexApp/');
+
 export function installHelp(userAgent: string, touchPoints = 0): string {
   const isSafari = /Safari/.test(userAgent) && !/Chrome|Chromium|CriOS|FxiOS|Edg/.test(userAgent);
   // iPads call themselves Macs, but have a touch screen.

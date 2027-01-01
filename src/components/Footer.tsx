@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 
 const LINKS = [
   { to: '/donate', label: 'Support Cineflex' },
+  { to: '/apps', label: 'Get the app' },
   { to: '/ads', label: 'About ads' },
   { to: '/docs', label: 'Help & docs' },
   { to: '/privacy', label: 'Privacy' },
@@ -11,7 +12,7 @@ const LINKS = [
 export default function Footer() {
   return (
     <footer className="mx-auto w-full max-w-[980px] px-4 pb-28 pt-10 text-[13px] text-[#808080] md:px-12 md:pb-12">
-      <nav aria-label="Footer" className="grid grid-cols-2 gap-y-4 sm:grid-cols-3 md:grid-cols-5">
+      <nav aria-label="Footer" className="grid grid-cols-2 gap-y-4 sm:grid-cols-3 md:grid-cols-6">
         {LINKS.map((link) => (
           <Link key={link.to} to={link.to} className="hover:underline">{link.label}</Link>
         ))}

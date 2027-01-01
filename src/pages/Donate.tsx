@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Github, Code, Sparkles, Cpu, Palette, Terminal, Globe, Heart, Rocket, FileText, Shield, Scale } from 'lucide-react';
+import { Coffee, Github, Code, Sparkles, Cpu, Palette, Terminal, Globe, Heart, Rocket, FileText, Shield, Scale } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 
@@ -144,10 +144,15 @@ export default function Donate() {
               </div>
 
               <div className="flex flex-col sm:flex-row gap-6">
-                <div className="flex-1 p-6 bg-white/5 rounded-2xl border border-dashed border-white/20 text-center flex flex-col items-center justify-center gap-2 grayscale opacity-50 cursor-not-allowed">
-                   <p className="font-bold text-gray-300">Donation Link</p>
-                   <p className="text-xs uppercase tracking-widest font-black text-white/40">Coming Soon</p>
-                </div>
+                <a
+                  href="https://ko-fi.com/nandhu_sauce"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 p-6 bg-[#E50914] text-white rounded-2xl flex flex-col items-center justify-center gap-2 hover:bg-[#f6121d] transition-all active:scale-95 group"
+                >
+                  <Coffee size={24} className="group-hover:-rotate-12 transition-transform" />
+                  <span className="font-bold">Donate on Ko-fi</span>
+                </a>
                 
                 <a 
                   href="https://github.com/saucynandhu/cineflex" 
@@ -177,12 +182,12 @@ export default function Donate() {
                <div className="p-5 sm:p-8 bg-[#E50914] rounded-2xl sm:rounded-3xl shadow-[0_20px_40px_rgba(229,9,20,0.2)]">
                   <h4 className="text-sm font-black text-white/60 uppercase tracking-widest mb-2">Current Version</h4>
                   <div className="flex items-end gap-2">
-                    <span className="text-5xl font-black">3.0.0</span>
+                    <span className="text-5xl font-black">3.1.0</span>
                     <span className="mb-2 font-bold opacity-80">STABLE</span>
                   </div>
                   <div className="mt-4 flex items-center gap-2 text-sm font-bold">
                     <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                    Resume, recommendations and backups.
+                    Mac and Android apps without ads.
                   </div>
                </div>
             </div>

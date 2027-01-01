@@ -1,12 +1,20 @@
-import { ShieldAlert, ExternalLink, Info, AlertTriangle, Monitor, Globe, ShieldCheck, Compass, EyeOff, Lock, Zap } from 'lucide-react';
+import { Download, ShieldAlert, ExternalLink, Info, AlertTriangle, Monitor, Globe, ShieldCheck, Compass, EyeOff, Lock, Zap } from 'lucide-react';
 import { motion } from 'motion/react';
+import { Link } from 'react-router-dom';
+import { isNativeApp } from '../lib/install';
 
 export default function Ads() {
   const adblockers = [
     {
-      name: 'uBlock Origin',
-      platform: 'Chrome / Edge / Brave',
-      url: 'https://chrome.google.com/webstore/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm',
+      name: 'Brave',
+      platform: 'Blocks ads without an extension',
+      url: 'https://brave.com/download/',
+      icon: <ShieldCheck size={20} className="text-orange-500" />
+    },
+    {
+      name: 'uBlock Origin Lite',
+      platform: 'Chrome / Edge',
+      url: 'https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh',
       icon: <Globe size={20} className="text-blue-500" />
     },
     {
@@ -67,7 +75,7 @@ export default function Ads() {
               </h2>
               <div className="space-y-6 text-gray-300 text-lg leading-relaxed">
                 <p>
-                  Cineflex itself is <span className="text-white font-bold underline decoration-red-600 decoration-2">100% ad-free</span>. However, the video players you interact with are hosted by third-party providers such as VidSrc.me, VidKing, VidFast, 2Embed, and SuperEmbed.
+                  Cineflex itself is <span className="text-white font-bold underline decoration-red-600 decoration-2">100% ad-free</span>. However, the video players you interact with are hosted by third-party providers VidFast, VidSrc.me and SuperEmbed.
                 </p>
                 <p>
                   Due to a security browser feature called the <span className="text-white font-bold">Same-Origin Policy</span>, we are technically blocked from modifying anything inside the video player's frame. We cannot "reach in" to hide their ads or stop their popups.
@@ -86,7 +94,7 @@ export default function Ads() {
                 {[
                   { icon: <EyeOff size={18} />, title: "No DOM Access", desc: "We cannot see or remove ad elements inside the iframe." },
                   { icon: <Lock size={18} />, title: "No Click Interception", desc: "Popups are triggered by scripts we can't block." },
-                  { icon: <ShieldAlert size={18} />, title: "Limited Sandboxing", desc: "Strict sandboxing often breaks video playback entirely." },
+                  { icon: <ShieldAlert size={18} />, title: "No Sandboxing", desc: "All three players refuse to run when a website restricts them." },
                   { icon: <Zap size={18} />, title: "Direct Connection", desc: "The player connects straight to the provider, so it can see your IP address." }
                 ].map((item, idx) => (
                   <div key={idx} className="p-4 bg-white/5 border border-white/10 rounded-lg hover:border-blue-500/50 transition-colors">
@@ -111,6 +119,15 @@ export default function Ads() {
               <h3 className="text-xl font-bold mb-6 flex items-center gap-3">
                 <ShieldCheck size={24} className="text-green-500" /> Recommended Fixes
               </h3>
+              {!isNativeApp() && (
+                <Link to="/apps" className="mb-3 flex items-center gap-4 rounded-lg bg-[#E50914] p-4 transition-colors hover:bg-[#f6121d]">
+                  <Download size={20} className="shrink-0" />
+                  <div>
+                    <div className="text-sm font-bold">Get the Cineflex app</div>
+                    <div className="text-xs text-white/80">Mac and Android, with ads and pop-ups blocked for you</div>
+                  </div>
+                </Link>
+              )}
               <div className="space-y-3">
                 {adblockers.map((blocker, index) => (
                   <a 
@@ -132,7 +149,7 @@ export default function Ads() {
                 ))}
               </div>
               <p className="text-[10px] text-gray-500 mt-6 leading-relaxed font-medium">
-                <span className="text-white font-bold">PRO TIP:</span> uBlock Origin is widely considered the only "true" adblocker. It works at the network request level to kill ads before they load.
+                <span className="text-white font-bold">PRO TIP:</span> one blocker is enough. Running several at once can stop a player from loading.
               </p>
             </div>
 

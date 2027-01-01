@@ -27,6 +27,7 @@ const Watch = lazy(() => import('./pages/Watch'));
 const Search = lazy(() => import('./pages/Search'));
 const MyList = lazy(() => import('./pages/MyList'));
 const Donate = lazy(() => import('./pages/Donate'));
+const Apps = lazy(() => import('./pages/Apps'));
 const Ads = lazy(() => import('./pages/Ads'));
 const Docs = lazy(() => import('./pages/Docs'));
 const Privacy = lazy(() => import('./pages/Privacy'));
@@ -98,6 +99,7 @@ function AppContent() {
                   <Route path="/person/:id" element={<Person />} />
                   <Route path="/my-list" element={<MyList />} />
                   <Route path="/donate" element={<Donate />} />
+                  <Route path="/apps" element={<Apps />} />
                   <Route path="/ads" element={<Ads />} />
                   <Route path="/docs" element={<Docs />} />
                   <Route path="/privacy" element={<Privacy />} />

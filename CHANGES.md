@@ -1,5 +1,22 @@
 # Cineflex — Change Log
 
+## [2027-01-01] — Mac and Android apps (3.1.0)
+### Changes Made:
+- Cineflex for Mac and for Android: the site in its own window, with the players' ad servers blocked and every pop-up refused. All three players work.
+- Both apps update themselves. The Mac app installs an update on restart or when you quit; the Android app when you leave it, never while you watch.
+- The list of blocked ad servers lives on the site (`public/app/rules.json`), so it can grow without a new app.
+- New Get the app page, with downloads and install steps. It replaces "Install app" in the menu.
+- Ads page: recommends Brave and uBlock Origin Lite (the old uBlock Origin no longer runs in Chrome) and lists the current players.
+- Support page links to Ko-fi.
+
+### Known Issues / Left To Do:
+- The Mac app isn't notarized by Apple, so the first launch needs Open Anyway in System Settings.
+- Ads that are part of the video itself can't be blocked.
+- Each app starts with its own empty list; move yours with a backup file.
+
+### Branch:
+- feat/apps
+
 ## [2027-01-01] — Netflix-style redesign and discovery (3.0.0)
 ### Changes Made:
 - New look: full-width banner with trailer, cards with the title on the artwork, cards that tilt and shine on hover with the name, actions and a trailer on the picture, and titles that open on top of the page.

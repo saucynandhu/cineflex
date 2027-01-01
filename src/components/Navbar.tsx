@@ -4,7 +4,7 @@ import { Bell, ChevronDown, Search, Shuffle, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import Dropdown from './Dropdown';
 import { useNewEpisodes } from '../hooks/useNewEpisodes';
-import { install, useInstalled } from '../lib/install';
+import { isNativeApp } from '../lib/install';
 import { cn } from '../lib/utils';
 import { getTrending, searchTitles, getImageUrl } from '../lib/tmdb';
 import { getDetailPath, getMediaType, getTitle, getWatchPath, getYear } from '../lib/media';
@@ -225,8 +225,6 @@ const MENU_LINKS = [
 ];
 
 function UserMenu({ onSurprise }: { onSurprise: () => void }) {
-  const showToast = useToastStore((state) => state.show);
-  const installed = useInstalled();
   const item = 'block w-full px-4 py-2 text-left hover:underline underline-offset-2';
 
   return (
@@ -251,19 +249,7 @@ function UserMenu({ onSurprise }: { onSurprise: () => void }) {
           </button>
           <div className="my-2 border-t border-white/15" />
           {MENU_LINKS.map((link) => <Link key={link.path} to={link.path} onClick={close} className={item}>{link.name}</Link>)}
-          {!installed && (
-            <button
-              type="button"
-              className={item}
-              onClick={async () => {
-                close();
-                const help = await install();
-                if (help) showToast(help);
-              }}
-            >
-              Install app
-            </button>
-          )}
+          {!isNativeApp() && <Link to="/apps" onClick={close} className={item}>Get the app</Link>}
         </>
       )}
     </Dropdown>

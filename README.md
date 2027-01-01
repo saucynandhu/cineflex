@@ -6,7 +6,36 @@
 
 A personal Netflix-style streaming frontend built with React 19, Vite, and TMDB. This project provides a sleek, responsive UI for browsing and watching movies and TV shows using third-party embedding services.
 
+**Live site:** [netflixdupe.vercel.app](https://netflixdupe.vercel.app) · **Apps for Mac and Android:** [netflixdupe.vercel.app/apps](https://netflixdupe.vercel.app/apps) · **Support:** [ko-fi.com/nandhu_sauce](https://ko-fi.com/nandhu_sauce)
+
+## What's New
+The full history is in [CHANGES.md](CHANGES.md).
+
+**3.1 — Apps**
+- Mac and Android apps that block the players' ads and pop-ups, and update themselves.
+- Get the app page, a refreshed ads page, and a Ko-fi link.
+
+**3.0 — New look and discovery**
+- Netflix-style redesign: full-width trailer banner, titles that open on top of the page, cards that tilt, shine and play the trailer on hover.
+- Top 10 Today, pages for each streaming service, an Anime page, and filters by genre, year, service and country.
+- Age ratings, end times, trailers and clips, and a cast that links to each person's other titles.
+- Phone navigation bar, installable web app, and a bell for new episodes.
+
+**2.7 — Watch Again**
+- Finished titles move from Continue Watching to a Watch Again row, and anything can be marked as watched by hand.
+
+**2.6 — Resume and recommendations**
+- VidFast resumes at the minute you stopped, with progress bars on cards and episodes.
+- "Because you watched" and "New Episodes" rows, and the page follows the player to the next episode.
+- The source is remembered for each season and movie. Backup and restore, link previews, and working fullscreen.
+- Dead sources removed: VidKing, VidSrc.cc and 2Embed.
+
+**2.5 — Polish**
+- Search by actor or director, endless genre results, an episode picker, undo, retries when something fails, and keyboard and reduced-motion support.
+- Removed downloads, whose service had shut down.
+
 ## Features
+- **Mac & Android Apps**: Ads and pop-ups blocked, with automatic updates.
 - **Browse Trending & Top Rated**: Explore the latest and greatest in movies and TV shows.
 - **Streaming Services & Filters**: Browse by service, genre, year and country, sorted how you like.
 - **Top 10 Today & Anime**: A daily ranking, and a page just for anime.
@@ -87,10 +116,22 @@ The player starts with the source last used for that season or movie, or your la
 
 The watch-page top bar intentionally omits the media title because several embedded players show their own title inside the iframe.
 
+## Mac and Android Apps
+Both are small native shells around the live site, so changes to the site reach them right away. They block the servers listed in `public/app/rules.json`, which they fetch from the site at each start, and never open a pop-up.
+
+They check `latest.json` in the newest GitHub release when they start and every few hours. The Mac app only accepts an update signed with our key. Android only accepts one signed with the same key as the installed app.
+
+To release a new version, raise the number in `apps/version.txt` and run:
+```bash
+apps/release.sh publish
+```
+It needs a Mac with the Xcode command line tools, a JDK, the Android SDK, and the signing keys in `~/.cineflex-signing`. **Back up that folder and never commit it:** without the keys, installed apps can no longer be updated. Without `publish`, the script only builds into `apps/build`.
+
 ## Project Structure
 ```
 cineflex/
-├── public/             # Static assets
+├── apps/               # Mac and Android apps, and their release script
+├── public/             # Static assets, and the apps' block list
 ├── src/
 │   ├── components/     # Reusable UI components (Navbar, MediaCard, etc.)
 │   ├── hooks/          # Custom React hooks
@@ -112,6 +153,10 @@ cineflex/
 - `/tv/[id]` — TV show detail page
 - `/watch/movie/[id]` — Movie player
 - `/watch/tv/[id]/[season]/[episode]` — TV player
+- `/anime` — Anime shows and movies
+- `/service/[slug]` — One streaming service
+- `/person/[id]` — Everything a person is in
+- `/apps` — Mac and Android downloads
 - `/search?q=` — Search results page
 - `/my-list` — Personal watch later list
 
