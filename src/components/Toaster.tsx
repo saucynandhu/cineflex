@@ -14,7 +14,7 @@ export default function Toaster() {
   }, [id, message, dismiss]);
 
   return (
-    <div role="status" className="fixed inset-x-4 bottom-6 z-[200] flex justify-center pointer-events-none">
+    <div role="status" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[200] md:bottom-6 flex justify-center pointer-events-none">
       <AnimatePresence mode="popLayout">
         {message && (
           <motion.div

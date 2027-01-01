@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { ReactNode, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import FilterBar from './FilterBar';
+import HeroSection from './HeroSection';
 import MediaGrid from './MediaGrid';
 import MediaRow from './MediaRow';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { usePagedMedia } from '../hooks/usePagedMedia';
+import { DiscoverParams, FilterKey, readFilters, toDiscoverParams } from '../lib/discover';
+import { MediaType } from '../lib/media';
 import * as tmdb from '../lib/tmdb';
-import { Genre, MediaBase } from '../types/tmdb';
+import { cn } from '../lib/utils';
+import { MediaBase } from '../types/tmdb';
 
 export interface BrowseSection {
   title: string;
@@ -15,71 +20,94 @@ export interface BrowseSection {
 }
 
 interface BrowsePageProps {
-  type: 'movie' | 'tv';
   title: string;
-  sections: BrowseSection[];
+  heading?: ReactNode;
+  type: MediaType;
+  /** Let people switch between series and movies; `type` is then only the starting point. */
+  switchable?: boolean;
+  /** What the whole page is about, such as one streaming service. Keep it stable between renders. */
+  base?: DiscoverParams;
+  /** Rows shown until a filter is used. Without them the page is always a grid. */
+  sections?: (type: MediaType) => BrowseSection[];
+  hideFilters?: FilterKey[];
+  hiddenGenre?: number;
 }
 
-export default function BrowsePage({ type, title, sections }: BrowsePageProps) {
+const TYPES = [['tv', 'Shows'], ['movie', 'Movies']] as const;
+
+export default function BrowsePage({ title, heading, type: defaultType, switchable, base, sections, hideFilters, hiddenGenre }: BrowsePageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [genres, setGenres] = useState<Genre[]>([]);
-  const genreId = Number(searchParams.get('genre')) || null;
-  const genreName = genres.find((genre) => genre.id === genreId)?.name;
+  const typeParam = searchParams.get('type');
+  const type: MediaType = switchable && (typeParam === 'movie' || typeParam === 'tv') ? typeParam : defaultType;
+  const search = searchParams.toString();
+  const filters = useMemo(() => readFilters(new URLSearchParams(search)), [search]);
+  const showGrid = !sections || Object.keys(filters).length > 0;
 
-  useDocumentTitle(genreName ? `${genreName} ${title}` : title);
-
-  useEffect(() => {
-    let active = true;
-    // Without genres the page still works, just without the filter chips.
-    tmdb.getGenres(type).then((list) => { if (active) setGenres(list); }).catch(console.error);
-    return () => { active = false; };
-  }, [type]);
+  useDocumentTitle(title);
 
   const fetchPage = useMemo(
-    () => (genreId ? (page: number) => tmdb.discoverByGenre(type, genreId, page) : null),
-    [type, genreId]
+    () => (showGrid ? (page: number) => tmdb.discover(type, toDiscoverParams(type, filters, base), page) : null),
+    [showGrid, type, filters, base]
   );
   const media = usePagedMedia(fetchPage);
 
-  const selectGenre = (id: number | null) => setSearchParams(id ? { genre: String(id) } : {}, { replace: true });
+  const update = (change: (params: URLSearchParams) => void) => setSearchParams((prev) => {
+    change(prev);
+    return prev;
+  }, { replace: true });
+
+  const setFilter = (key: FilterKey, value: string) => update((params) => {
+    if (value) params.set(key, value);
+    else params.delete(key);
+  });
+  const clear = () => setSearchParams(type === defaultType ? {} : { type }, { replace: true });
+  const setType = (next: MediaType) => update((params) => {
+    params.set('type', next);
+    // Movies and series have different genre lists.
+    params.delete('genre');
+  });
+
+  const rows = sections?.(type) ?? [];
+  const empty = showGrid && media.status === 'ready' && media.items.length === 0 && !media.hasMore;
 
   return (
-    <div className="pb-20 pt-24 md:pt-28">
-      <h1 className="px-4 text-3xl font-black tracking-tight md:px-12 md:text-5xl">{title}</h1>
-
-      <div className="no-scrollbar mb-6 mt-3 flex min-h-[60px] items-center gap-2 overflow-x-auto px-4 py-3 md:mb-8 md:px-12" role="group" aria-label="Filter by genre">
-        {genres.length > 0 && (
-          <>
-            <button type="button" className="chip" aria-pressed={!genreId} onClick={() => selectGenre(null)}>All</button>
-            {genres.map((genre) => (
-              <button
-                type="button"
-                key={genre.id}
-                className="chip"
-                aria-pressed={genre.id === genreId}
-                onClick={() => selectGenre(genre.id === genreId ? null : genre.id)}
-              >
-                {genre.name}
-              </button>
+    <div className="pb-20">
+      <div className={cn('z-20 flex flex-col gap-x-8 gap-y-2 px-4 pt-20 md:px-12 lg:flex-row lg:items-center', showGrid ? 'relative pb-6 md:pb-8' : 'relative md:absolute md:inset-x-0')}>
+        {heading ?? <h1 className="text-2xl font-bold md:text-4xl">{title}</h1>}
+        {switchable && (
+          <div className="flex gap-2" role="group" aria-label="Shows or movies">
+            {TYPES.map(([value, label]) => (
+              <button type="button" key={value} className="chip" aria-pressed={type === value} onClick={() => setType(value)}>{label}</button>
             ))}
-          </>
+          </div>
         )}
+        <FilterBar type={type} filters={filters} onChange={setFilter} onClear={clear} hide={hideFilters} hiddenGenre={hiddenGenre} />
       </div>
 
-      {genreId ? (
-        <div className="px-4 md:px-12"><MediaGrid media={media} type={type} /></div>
-      ) : (
-        <div className="space-y-10 md:space-y-12">
-          {sections.map((section) => (
-            <MediaRow
-              key={section.title}
-              title={section.title}
-              type={type}
-              fetchFn={section.fetchFn ?? (() => tmdb.getByGenre(type, section.genreId!))}
-              href={section.genreId ? `?genre=${section.genreId}` : undefined}
-            />
-          ))}
+      {showGrid ? (
+        <div className="px-4 md:px-12">
+          {empty ? (
+            <div className="py-24 text-center">
+              <p className="text-lg font-semibold">Nothing matches these filters</p>
+              <button type="button" className="btn btn-primary mt-6" onClick={clear}>Clear filters</button>
+            </div>
+          ) : <MediaGrid media={media} type={type} />}
         </div>
+      ) : (
+        <>
+          <div className="-mt-16 md:mt-0"><HeroSection key={type} type={type} fetchFn={rows[0].fetchFn!} /></div>
+          <div className="rows">
+            {rows.map((section) => (
+              <MediaRow
+                key={`${type}-${section.title}`}
+                title={section.title}
+                type={type}
+                fetchFn={section.fetchFn ?? (async () => (await tmdb.discover(type, toDiscoverParams(type, { genre: String(section.genreId) }, base))).results)}
+                href={section.genreId ? `?${switchable ? `type=${type}&` : ''}genre=${section.genreId}` : undefined}
+              />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

@@ -8,6 +8,10 @@ A personal Netflix-style streaming frontend built with React 19, Vite, and TMDB.
 
 ## Features
 - **Browse Trending & Top Rated**: Explore the latest and greatest in movies and TV shows.
+- **Streaming Services & Filters**: Browse by service, genre, year and country, sorted how you like.
+- **Top 10 Today & Anime**: A daily ranking, and a page just for anime.
+- **Trailers & Cast**: Watch clips on every title, and see what else each person is in.
+- **Installable**: Add it to a phone or computer like an app.
 - **Search**: Find titles, actors or directors, filter by type, and keep scrolling for more.
 - **Intelligent Lazy Loading**: Optimized performance with rows that only fetch data when visible.
 - **Watch Again**: Finished titles leave Continue Watching for their own row, latest first.

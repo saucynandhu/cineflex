@@ -7,9 +7,11 @@ import {
   Episode, 
   ExternalIds, 
   MediaBase,
+  PersonDetails,
   Cast
 } from '../types/tmdb';
 import { dedupeMedia } from './media';
+import type { DiscoverParams } from './discover';
 import type { ShowStatus } from './personal';
 
 export interface PagedMedia {
@@ -121,7 +123,7 @@ export const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/';
 /** Returns an empty string when there is no image, so callers can show a fallback. */
 export const getImageUrl = (
   path: string | null | undefined,
-  size: 'w92' | 'w185' | 'w342' | 'w500' | 'w1280' | 'original' = 'w500'
+  size: 'w92' | 'w185' | 'w342' | 'w500' | 'w780' | 'w1280' | 'original' = 'w500'
 ) => {
   if (!path) return '';
   return `${TMDB_IMAGE_BASE}${size}${path}`;
@@ -142,26 +144,32 @@ export const getPopular = async (type: 'movie' | 'tv'): Promise<MediaBase[]> => 
   return data.results;
 };
 
-export const getUpcoming = async (): Promise<MediaBase[]> => {
-  const { data } = await api.get('/movie/upcoming');
-  return data.results;
-};
-
-export const discoverByGenre = async (type: 'movie' | 'tv', genreId: number, page: number = 1): Promise<PagedMedia> => {
-  const { data } = await api.get(`/discover/${type}`, {
-    params: { with_genres: genreId, page },
-  });
+export const discover = async (type: 'movie' | 'tv', params: DiscoverParams, page: number = 1): Promise<PagedMedia> => {
+  const { data } = await api.get(`/discover/${type}`, { params: { ...params, page } });
   return { results: data.results, total_pages: data.total_pages };
 };
 
 export const getByGenre = async (type: 'movie' | 'tv', genreId: number): Promise<MediaBase[]> =>
-  (await discoverByGenre(type, genreId)).results;
+  (await discover(type, { with_genres: genreId })).results;
+
+/** Shares one request between callers that ask for the same thing at the same time. */
+const inFlight = new Map<string, Promise<unknown>>();
+function shared<T>(key: string, request: () => Promise<T>): Promise<T> {
+  const running = inFlight.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const promise = request().finally(() => inFlight.delete(key));
+  inFlight.set(key, promise);
+  return promise;
+}
 
 export const getDetails = async (type: 'movie' | 'tv', id: string | number): Promise<MediaDetails> => {
-  const { data } = await api.get(`/${type}/${id}`, {
-    params: { append_to_response: 'credits,videos,recommendations,similar' },
+  const ratings = type === 'movie' ? 'release_dates' : 'content_ratings';
+  return shared(`details-${type}-${id}`, async () => {
+    const { data } = await api.get(`/${type}/${id}`, {
+      params: { append_to_response: `credits,videos,recommendations,similar,${ratings}` },
+    });
+    return data;
   });
-  return data;
 };
 
 export const getRecommendations = async (type: 'movie' | 'tv', id: string | number): Promise<MediaBase[]> => {
@@ -170,8 +178,11 @@ export const getRecommendations = async (type: 'movie' | 'tv', id: string | numb
 };
 
 /** Basic show info, including the latest episode that aired. */
-export const getShowStatus = async (id: string | number): Promise<ShowStatus> => {
-  const { data } = await api.get(`/tv/${id}`);
+export const getShowStatus = async (id: string | number): Promise<ShowStatus> =>
+  shared(`status-${id}`, async () => (await api.get(`/tv/${id}`)).data);
+
+export const getPerson = async (id: string | number): Promise<PersonDetails> => {
+  const { data } = await api.get(`/person/${id}`, { params: { append_to_response: 'combined_credits' } });
   return data;
 };
 
@@ -226,12 +237,47 @@ export const getExternalIds = async (type: 'movie' | 'tv', id: string | number):
   return data;
 };
 
-export const getImages = async (type: 'movie' | 'tv', id: string | number) => {
+interface TmdbImage {
+  iso_639_1: string | null;
+  file_path: string;
+}
+
+export const getImages = async (type: 'movie' | 'tv', id: string | number): Promise<{ backdrops?: TmdbImage[]; logos?: TmdbImage[]; posters?: TmdbImage[] }> => {
   const { data } = await api.get(`/${type}/${id}/images`, {
     params: { include_image_language: 'en,null' }
   });
   return data;
 };
+
+export interface Artwork {
+  /** Backdrop with the title drawn on it. */
+  titled?: string;
+  logo?: string;
+  /** Poster without any text on it. */
+  plainPoster?: string;
+}
+
+const artworkCache = new Map<string, Promise<Artwork>>();
+
+/** Title artwork for cards and banners. Never fails: without it, callers show the title as text. */
+export function getArtwork(type: 'movie' | 'tv', id: string | number): Promise<Artwork> {
+  const key = `${type}-${id}`;
+  const cached = artworkCache.get(key);
+  if (cached) return cached;
+  const artwork = getImages(type, id).then((images): Artwork => {
+    const english = (list?: TmdbImage[]) => list?.find((image) => image.iso_639_1 === 'en');
+    return {
+      titled: english(images.backdrops)?.file_path,
+      logo: (english(images.logos) || images.logos?.[0])?.file_path,
+      plainPoster: images.posters?.find((image) => !image.iso_639_1)?.file_path,
+    };
+  }).catch((): Artwork => {
+    artworkCache.delete(key);
+    return {};
+  });
+  artworkCache.set(key, artwork);
+  return artwork;
+}
 
 export const getCollection = async (collectionId: number) => {
   const { data } = await api.get(`/collection/${collectionId}`);

@@ -1,6 +1,8 @@
-import { useState, useEffect, useLayoutEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import HeroSection from '../components/HeroSection';
 import MediaRow from '../components/MediaRow';
+import ServicesRow from '../components/ServicesRow';
+import TopTenRow from '../components/TopTenRow';
 import * as tmdb from '../lib/tmdb';
 import { moviesToRetire, recentTitles, watchAgain, withoutWatched } from '../lib/personal';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -23,6 +25,9 @@ const genreSection = (title: string, type: 'movie' | 'tv', genreId: number): Sec
   href: `/${type === 'tv' ? 'tv' : 'movies'}?genre=${genreId}`,
 });
 
+const fetchFeatured = () => tmdb.getTrending('all', 'week');
+const fetchToday = () => tmdb.getTrending('all', 'day');
+
 const SECTIONS: SectionConfig[] = [
   { title: 'Trending Now', fetchFn: () => tmdb.getTrending('movie'), type: 'movie' },
   { title: 'Popular TV Shows', fetchFn: () => tmdb.getPopular('tv'), type: 'tv' },
@@ -38,7 +43,6 @@ const SECTIONS: SectionConfig[] = [
 ];
 
 export default function Home() {
-  const [genreMap, setGenreMap] = useState<Record<number, string>>({});
   const { continueWatching, watched, finished, removeFromContinueWatching, finishTitle, removeFromFinished } = useUserLists();
   const newEpisodes = useNewEpisodes();
   useDocumentTitle();
@@ -52,30 +56,18 @@ export default function Home() {
     }
   }, [continueWatching, finishTitle]);
 
-  useEffect(() => {
-    let active = true;
-    // Only labels the hero, so the page never waits for it.
-    Promise.all([tmdb.getGenres('movie'), tmdb.getGenres('tv')])
-      .then((lists) => {
-        if (active) setGenreMap(Object.fromEntries(lists.flat().map((genre) => [genre.id, genre.name])));
-      })
-      .catch(console.error);
-    return () => { active = false; };
-  }, []);
-
   const recommendations: SectionConfig[] = recentTitles(watched, 2).map(({ type, tmdbId, title }) => ({
     title: `Because you watched ${title}`,
     type,
     fetchFn: async () => withoutWatched(await tmdb.getRecommendations(type, tmdbId), watched, type),
   }));
-  const [trending, ...otherSections] = SECTIONS;
   const finishedTitles = watchAgain(finished, continueWatching, 20);
 
   return (
     <div className="pb-20">
-      <HeroSection genreMap={genreMap} />
+      <HeroSection fetchFn={fetchFeatured} reportErrors />
 
-      <div className="relative z-10 space-y-10 pt-4 md:space-y-12">
+      <div className="rows">
         {continueWatching.length > 0 && (
           <MediaRow
             title="Continue Watching"
@@ -85,11 +77,14 @@ export default function Home() {
             onRemove={removeFromContinueWatching}
           />
         )}
-        {newEpisodes.length > 0 && <MediaRow title="New Episodes" items={newEpisodes} type="tv" />}
+        {newEpisodes.length > 0 && <MediaRow title="New Episodes" items={newEpisodes} type="tv" badge="New Episode" />}
         {finishedTitles.length > 0 && (
           <MediaRow title="Watch Again" items={finishedTitles} type="all" onRemove={removeFromFinished} />
         )}
-        {[trending, ...recommendations, ...otherSections].map((section) => <MediaRow key={section.title} {...section} />)}
+        <TopTenRow title="Top 10 Today" fetchFn={fetchToday} />
+        {recommendations.map((section) => <MediaRow key={section.title} {...section} />)}
+        <ServicesRow />
+        {SECTIONS.map((section) => <MediaRow key={section.title} {...section} />)}
       </div>
     </div>
   );

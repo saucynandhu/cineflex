@@ -75,6 +75,14 @@ export interface MediaDetails extends MediaBase {
   similar?: {
     results: MediaBase[];
   };
+  /** Movies: certificates per country. */
+  release_dates?: {
+    results: { iso_3166_1: string; release_dates: { certification: string }[] }[];
+  };
+  /** Series: age ratings per country. */
+  content_ratings?: {
+    results: { iso_3166_1: string; rating: string }[];
+  };
   // TV specific
   number_of_episodes?: number;
   number_of_seasons?: number;
@@ -98,6 +106,25 @@ export interface Cast {
   character: string;
   profile_path: string | null;
   order: number;
+}
+
+/** A title in someone's filmography. */
+export interface PersonCredit extends MediaBase {
+  character?: string;
+  job?: string;
+  episode_count?: number;
+}
+
+export interface PersonDetails {
+  id: number;
+  name: string;
+  biography: string;
+  birthday: string | null;
+  deathday: string | null;
+  place_of_birth: string | null;
+  known_for_department: string;
+  profile_path: string | null;
+  combined_credits?: { cast: PersonCredit[]; crew: PersonCredit[] };
 }
 
 export interface Crew {
@@ -150,6 +177,3 @@ export interface StoredMediaItem {
  * (snake_case) and Zustand store items (camelCase).
  */
 export type MediaCardItem = MediaBase | StoredMediaItem;
-
-/** Tab keys used on the Detail page */
-export type DetailTab = 'episodes' | 'more' | 'details';

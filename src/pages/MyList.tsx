@@ -36,7 +36,7 @@ export default function MyList() {
 
   return (
     <div className="min-h-screen px-4 pb-20 pt-24 md:px-12 md:pt-28">
-      <h1 className="text-3xl font-black tracking-tight md:text-5xl">My List</h1>
+      <h1 className="text-2xl font-bold md:text-4xl">My List</h1>
 
       <div className="mb-8 mt-6 flex items-start justify-between gap-4 border-b border-white/15">
         <div role="tablist" className="flex gap-6 md:gap-8">

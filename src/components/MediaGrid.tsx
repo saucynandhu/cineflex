@@ -5,7 +5,7 @@ import { SkeletonCards } from './SkeletonCards';
 import { usePagedMedia } from '../hooks/usePagedMedia';
 import { getMediaType } from '../lib/media';
 
-export const GRID_CLASS = 'grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 md:gap-x-4 md:gap-y-8';
+export const GRID_CLASS = 'grid grid-cols-3 gap-x-[7px] gap-y-4 md:grid-cols-4 md:gap-y-10 min-[68.75rem]:grid-cols-5 min-[87.5rem]:grid-cols-6';
 
 interface MediaGridProps {
   media: ReturnType<typeof usePagedMedia>;
@@ -35,10 +35,10 @@ export default function MediaGrid({ media, type }: MediaGridProps) {
   return (
     <>
       <div className={GRID_CLASS} aria-busy={status === 'loading'}>
-        {status === 'loading' ? <SkeletonCards count={15} fluid /> : items.map((item) => (
+        {status === 'loading' ? <SkeletonCards count={18} fluid /> : items.map((item) => (
           <MediaCard key={`${getMediaType(item, type)}-${item.id}`} item={item} type={type} fluid />
         ))}
-        {moreStatus === 'loading' && <SkeletonCards count={5} fluid />}
+        {moreStatus === 'loading' && <SkeletonCards count={6} fluid />}
       </div>
       <div ref={sentinelRef} className="h-px" />
       {moreStatus === 'error' && (

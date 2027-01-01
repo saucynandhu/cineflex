@@ -15,7 +15,7 @@ export default function SeasonSelect({ seasons, value, onChange }: SeasonSelectP
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
         aria-label="Season"
-        className="h-11 appearance-none rounded border border-white/30 bg-[#1f1f1f] pl-4 pr-10 text-base font-bold transition-colors hover:border-white"
+        className="h-11 appearance-none rounded border border-[#4d4d4d] bg-[#242424] pl-4 pr-10 text-base font-bold transition-colors hover:bg-[#2f2f2f]"
       >
         {seasons.map((season) => (
           <option key={season.id} value={season.season_number}>Season {season.season_number}</option>

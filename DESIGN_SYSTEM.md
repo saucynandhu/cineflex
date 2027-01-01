@@ -84,7 +84,7 @@ This document outlines the visual identity, UI tokens, and component guidelines 
 - **Width**: `--card-w` (168px, 210px from `sm`, 250px from `lg`, 290px from `2xl`). Use `fluid` in grids.
 - **Border Radius**: `6px`.
 - **Caption**: Title, then year and rating, always visible under the image.
-- **Hover Behavior** (mouse only): backward tilt, sheen sweep, and the play and list buttons fade in. On touch the list button is always visible.
+- **Hover Behavior** (mouse only): backward tilt, sheen sweep, and the name, play and other buttons fade in on the picture. The trailer plays under them after a moment. Nothing may stick out over other cards.
 
 ### Buttons
 - **Primary (Play)**: `.btn .btn-primary`, white with black text, 4px radius.

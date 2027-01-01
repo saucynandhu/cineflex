@@ -8,9 +8,11 @@ const SECTIONS: BrowseSection[] = [
   { title: 'Comedy', genreId: 35 },
   { title: 'Horror', genreId: 27 },
   { title: 'Thriller', genreId: 53 },
+  { title: 'Romance', genreId: 10749 },
   { title: 'Sci-Fi', genreId: 878 },
 ];
+const sections = () => SECTIONS;
 
 export default function Movies() {
-  return <BrowsePage type="movie" title="Movies" sections={SECTIONS} />;
+  return <BrowsePage type="movie" title="Movies" sections={sections} />;
 }

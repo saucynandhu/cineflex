@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { MouseEvent, useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -19,8 +19,17 @@ export function canPlayTrailer(): boolean {
  * Muted trailer behind the title. It stays hidden until YouTube reports that
  * it is really playing, so a blocked or removed video just leaves the artwork.
  */
-export default function TrailerBackdrop({ videoKey }: { videoKey: string }) {
+export default function TrailerBackdrop({ videoKey, paused = false, onPlaying, soundClassName }: {
+  videoKey: string;
+  paused?: boolean;
+  onPlaying?: () => void;
+  /** Places the sound button. */
+  soundClassName?: string;
+}) {
+  const onPlayingRef = useRef(onPlaying);
+  onPlayingRef.current = onPlaying;
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [started, setStarted] = useState(false);
   const [visible, setVisible] = useState(false);
   const [muted, setMuted] = useState(true);
 
@@ -28,26 +37,37 @@ export default function TrailerBackdrop({ videoKey }: { videoKey: string }) {
     iframeRef.current?.contentWindow?.postMessage(JSON.stringify(message), YOUTUBE_ORIGIN);
 
   useEffect(() => {
-    let timer: number | undefined;
-    const onMessage = (event: MessageEvent) => {
+    const onMessage = (event: globalThis.MessageEvent) => {
       if (event.origin !== YOUTUBE_ORIGIN || event.source !== iframeRef.current?.contentWindow) return;
       try {
-        const state = JSON.parse(event.data)?.info?.playerState;
-        if (state === PLAYING && timer === undefined) {
-          timer = window.setTimeout(() => setVisible(true), REVEAL_DELAY_MS);
-        }
+        if (JSON.parse(event.data)?.info?.playerState === PLAYING) setStarted(true);
       } catch {
         // Not a player message
       }
     };
     window.addEventListener('message', onMessage);
-    return () => {
-      window.removeEventListener('message', onMessage);
-      window.clearTimeout(timer);
-    };
+    return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  const toggleSound = () => {
+  // YouTube shows its controls whenever playback starts, also after a pause.
+  useEffect(() => {
+    if (!started) return;
+    send({ event: 'command', func: paused ? 'pauseVideo' : 'playVideo', args: [] });
+    if (paused) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setVisible(true);
+      onPlayingRef.current?.();
+    }, REVEAL_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [started, paused]);
+
+  const toggleSound = (event: MouseEvent) => {
+    // The button can sit inside a link.
+    event.preventDefault();
+    event.stopPropagation();
     send({ event: 'command', func: muted ? 'unMute' : 'mute', args: [] });
     setMuted(!muted);
   };
@@ -59,7 +79,7 @@ export default function TrailerBackdrop({ videoKey }: { videoKey: string }) {
 
   return (
     <>
-      <div className={cn('pointer-events-none absolute inset-x-0 bottom-0.5 top-0 overflow-hidden transition-opacity duration-1000', visible ? 'opacity-100' : 'opacity-0')}>
+      <div className={cn('pointer-events-none absolute inset-0 overflow-hidden [container-type:size] transition-opacity duration-1000', visible ? 'opacity-100' : 'opacity-0')}>
         {/* Covers the area at 16:9, slightly enlarged to push YouTube's edges out of view */}
         <iframe
           ref={iframeRef}
@@ -70,17 +90,17 @@ export default function TrailerBackdrop({ videoKey }: { videoKey: string }) {
           allow="autoplay; encrypted-media"
           onLoad={() => send({ event: 'listening', id: videoKey, channel: 'widget' })}
           className="absolute left-1/2 top-1/2 border-none"
-          style={{ width: 'max(100%, 160svh)', aspectRatio: '16 / 9', transform: 'translate(-50%, -50%) scale(1.3)' }}
+          style={{ width: 'max(100cqw, 177.78cqh)', aspectRatio: '16 / 9', transform: 'translate(-50%, -50%) scale(1.3)' }}
         />
       </div>
       {visible && (
         <button
           type="button"
           onClick={toggleSound}
-          className="btn btn-icon absolute bottom-24 right-12 z-20"
+          className={cn('btn-round absolute z-20', soundClassName)}
           aria-label={muted ? 'Turn trailer sound on' : 'Mute trailer'}
         >
-          {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
+          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
         </button>
       )}
     </>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import MediaCard from './MediaCard';
@@ -7,6 +7,9 @@ import { useProgressStore } from '../store/useProgressStore';
 import { useToastStore } from '../store/useToastStore';
 import { useUserListsStore } from '../store/useUserListsStore';
 import { MediaBase, MediaCardItem } from '../types/tmdb';
+
+const getArtwork = vi.hoisted(() => vi.fn());
+vi.mock('../lib/tmdb', async (original) => ({ ...await original<typeof import('../lib/tmdb')>(), getArtwork }));
 
 const toggleWatchLater = vi.fn();
 vi.mock('../hooks/useUserLists', () => ({
@@ -39,20 +42,40 @@ const baseItem: MediaBase = {
   release_date: '2024-06-15',
 };
 
+// The test browser has no layout, so cards would never count as on screen.
+vi.stubGlobal('IntersectionObserver', undefined);
+
 beforeEach(() => {
   vi.clearAllMocks();
+  getArtwork.mockResolvedValue({});
 });
 
 describe('MediaCard', () => {
   it('renders the item title', () => {
     renderCard(baseItem);
-    expect(screen.getByText('Test Movie')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Test Movie' })).toBeInTheDocument();
   });
 
-  it('renders the backdrop image with correct src', () => {
+  it('writes the title on a backdrop that does not show it', async () => {
     renderCard(baseItem);
-    const img = screen.getByRole('img', { name: 'Test Movie' });
+    const img = await screen.findByRole('img', { name: 'Test Movie' });
     expect(img).toHaveAttribute('src', expect.stringContaining('/backdrop.jpg'));
+    expect(screen.getByText('Test Movie', { selector: '.card__title-overlay *' })).toBeInTheDocument();
+  });
+
+  it('prefers artwork with the title on it', async () => {
+    getArtwork.mockResolvedValue({ titled: '/titled.jpg', logo: '/logo.png' });
+    renderCard(baseItem);
+    const img = await screen.findByRole('img', { name: 'Test Movie' });
+    expect(img).toHaveAttribute('src', expect.stringContaining('/titled.jpg'));
+    expect(screen.queryByText('Test Movie', { selector: '.card__title-overlay *' })).not.toBeInTheDocument();
+  });
+
+  it('has the name, year and rating ready for hover', () => {
+    renderCard(baseItem);
+    expect(screen.getByText('Test Movie', { selector: '.card__name' })).toBeInTheDocument();
+    expect(screen.getByText('2024')).toBeInTheDocument();
+    expect(screen.getByText(baseItem.vote_average.toFixed(1))).toBeInTheDocument();
   });
 
   it('shows upcoming badge for future release dates', () => {
@@ -61,7 +84,7 @@ describe('MediaCard', () => {
       release_date: '2099-01-01',
     };
     renderCard(futureItem);
-    expect(screen.getByText('Upcoming')).toBeInTheDocument();
+    expect(screen.getByText('Upcoming', { selector: '.card__badge' })).toBeInTheDocument();
   });
 
   it('does not show upcoming badge for past dates', () => {
@@ -108,10 +131,10 @@ describe('MediaCard', () => {
     expect(onRemove).toHaveBeenCalledWith(123, 'movie');
   });
 
-  it('shows the title when there is no artwork', () => {
+  it('shows the title when there is no artwork', async () => {
     renderCard({ ...baseItem, poster_path: '', backdrop_path: '' });
+    await waitFor(() => expect(screen.getByText('Test Movie', { selector: '.card__fallback' })).toBeInTheDocument());
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Test Movie').length).toBeGreaterThan(1);
   });
 
   it('marks a title as watched from Continue Watching, with undo', async () => {

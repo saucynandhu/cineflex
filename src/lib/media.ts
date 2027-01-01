@@ -1,4 +1,4 @@
-import { MediaBase, MediaCardItem, StoredMediaItem } from '../types/tmdb';
+import { MediaBase, MediaCardItem, MediaDetails, PersonDetails, StoredMediaItem, Video } from '../types/tmdb';
 
 export type MediaType = 'movie' | 'tv';
 
@@ -52,4 +52,37 @@ export function dedupeMedia(items: MediaBase[]): MediaBase[] {
     seen.add(key);
     return true;
   });
+}
+
+/** US age rating, such as "PG-13" or "TV-MA". Empty when there is none. */
+export function getAgeRating(details: MediaDetails): string {
+  const show = details.content_ratings?.results.find((entry) => entry.iso_3166_1 === 'US')?.rating;
+  const movie = details.release_dates?.results.find((entry) => entry.iso_3166_1 === 'US')
+    ?.release_dates.find((release) => release.certification)?.certification;
+  return show || movie || '';
+}
+
+const VIDEO_ORDER = ['Trailer', 'Teaser', 'Clip', 'Featurette', 'Behind the Scenes', 'Bloopers'];
+
+/** Playable extras: trailers first, official ones before the rest. */
+export function getVideos(details: MediaDetails): Video[] {
+  const rank = (video: Video) => VIDEO_ORDER.indexOf(video.type) * 2 + (video.official ? 0 : 1);
+  return (details.videos?.results || [])
+    .filter((video) => video.site === 'YouTube' && VIDEO_ORDER.includes(video.type))
+    .sort((a, b) => rank(a) - rank(b));
+}
+
+export const getTrailer = (details: MediaDetails) => getVideos(details).find((video) => video.type === 'Trailer');
+
+/** Talk shows and news, where people appear as themselves. */
+const GUEST_GENRES = [10763, 10767];
+
+/** What someone acted in, directed or created, best known first. */
+export function getFilmography(person: PersonDetails): MediaBase[] {
+  const made = (person.combined_credits?.crew || []).filter((credit) => credit.job === 'Director' || credit.job === 'Creator');
+  const acted = person.combined_credits?.cast || [];
+  const credits = person.known_for_department === 'Acting' ? [...acted, ...made] : [...made, ...acted];
+  return dedupeMedia(credits.filter((credit) =>
+    (credit.poster_path || credit.backdrop_path) && !credit.genre_ids?.some((genre) => GUEST_GENRES.includes(genre))
+  )).sort((a, b) => b.vote_count - a.vote_count);
 }

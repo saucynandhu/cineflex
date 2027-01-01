@@ -4,11 +4,7 @@ export function SkeletonCards({ count = 8, fluid }: { count?: number; fluid?: bo
     <>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className={fluid ? 'card card--fluid' : 'card'} aria-hidden>
-          <div className="aspect-video rounded-md bg-white/[0.07] animate-pulse" />
-          <div className="card__caption">
-            <div className="my-1 h-3 w-2/3 rounded bg-white/[0.07] animate-pulse" />
-            <div className="mt-2 h-2.5 w-1/3 rounded bg-white/[0.05] animate-pulse" />
-          </div>
+          <div className="card__media rounded bg-[#1f1f1f] animate-pulse" style={{ animationDelay: `${i * 150}ms` }} />
         </div>
       ))}
     </>

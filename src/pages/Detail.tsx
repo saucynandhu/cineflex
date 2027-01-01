@@ -1,43 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Play, Plus, Star, Check, CheckCheck, Calendar } from 'lucide-react';
-import { motion, useScroll, useTransform } from 'motion/react';
-import * as tmdb from '../lib/tmdb';
-import { getImageUrl } from '../lib/tmdb';
-import { getTitle, getWatchPath, getYear } from '../lib/media';
-import { cn, formatDate, formatRuntime, isUpcoming, parseDate } from '../lib/utils';
-import DetailsTab, { CollectionRow } from '../components/detail/DetailsTab';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Play, Plus, Check, CheckCheck, Calendar } from 'lucide-react';
+import CastList from '../components/detail/CastList';
 import EpisodeList from '../components/detail/EpisodeList';
+import SimilarGrid, { CollectionGrid, SECTION_TITLE } from '../components/detail/SimilarGrid';
 import TrailerBackdrop, { canPlayTrailer } from '../components/detail/TrailerBackdrop';
+import Trailers, { VideoDialog } from '../components/detail/Trailers';
 import ErrorMessage from '../components/ErrorMessage';
-import MediaCard from '../components/MediaCard';
-import { GRID_CLASS } from '../components/MediaGrid';
+import Facts from '../components/Facts';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useListToggle } from '../hooks/useListToggle';
 import { useMarkWatched } from '../hooks/useMarkWatched';
 import { useUserLists } from '../hooks/useUserLists';
-import { DetailTab, MediaDetails } from '../types/tmdb';
+import { MediaType, getAgeRating, getTitle, getTrailer, getVideos, getWatchPath } from '../lib/media';
+import * as tmdb from '../lib/tmdb';
+import { getImageUrl } from '../lib/tmdb';
+import { formatDate, isUpcoming, parseDate } from '../lib/utils';
+import { getResumeTime, progressKey, useProgressStore } from '../store/useProgressStore';
+import { MediaDetails, Video } from '../types/tmdb';
 
-interface LogoImage {
-  iso_639_1: string | null;
-  file_path: string;
+interface DetailProps {
+  type: MediaType;
+  id: string;
 }
 
-type MediaType = 'movie' | 'tv';
-
-const TAB_LABELS: Record<DetailTab, string> = {
-  episodes: 'Episodes',
-  more: 'More Like This',
-  details: 'Cast & Details',
-};
-
-export default function Detail({ type }: { type: MediaType }) {
-  const { id = '' } = useParams();
-  // Keyed so nothing (logo, trailer, season, tab) carries over between titles.
-  return <DetailLoader key={`${type}-${id}`} type={type} id={id} />;
-}
-
-function DetailLoader({ type, id }: { type: MediaType; id: string }) {
+/** Contents of a title's page. Render with a key, so nothing carries over between titles. */
+export default function Detail({ type, id }: DetailProps) {
   const [data, setData] = useState<MediaDetails | null>(null);
   const [logo, setLogo] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -46,15 +34,9 @@ function DetailLoader({ type, id }: { type: MediaType; id: string }) {
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      const [details, images] = await Promise.all([
-        tmdb.getDetails(type, id),
-        // The logo is optional; the title is shown as text without it.
-        tmdb.getImages(type, id).catch(() => null),
-      ]);
+      const [details, artwork] = await Promise.all([tmdb.getDetails(type, id), tmdb.getArtwork(type, id)]);
       if (!activeRef.current) return;
-      const logos: LogoImage[] = images?.logos || [];
-      const best = logos.find((item) => item.iso_639_1 === 'en') || logos[0];
-      setLogo(best ? getImageUrl(best.file_path, 'w500') : null);
+      setLogo(artwork.logo ? getImageUrl(artwork.logo, 'w500') : null);
       setData(details);
     } catch (err) {
       console.error('Failed to load title:', err);
@@ -70,7 +52,7 @@ function DetailLoader({ type, id }: { type: MediaType; id: string }) {
 
   if (failed) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-[70vh] items-center justify-center">
         <ErrorMessage message="This title didn't load. Check your connection and try again." onRetry={load} />
       </div>
     );
@@ -80,217 +62,168 @@ function DetailLoader({ type, id }: { type: MediaType; id: string }) {
 
 function DetailSkeleton() {
   return (
-    <div className="flex min-h-[85svh] flex-col justify-end gap-5 bg-gradient-to-t from-[#141414] to-white/[0.05] px-4 pb-24 md:px-12" role="status" aria-label="Loading title">
-      <div className="h-16 w-3/4 max-w-md animate-pulse rounded bg-white/10" />
-      <div className="h-4 w-56 animate-pulse rounded bg-white/10" />
-      <div className="h-16 w-full max-w-xl animate-pulse rounded bg-white/[0.07]" />
-      <div className="flex gap-3">
-        <div className="h-[52px] w-36 animate-pulse rounded bg-white/15" />
-        <div className="h-[52px] w-36 animate-pulse rounded bg-white/10" />
+    <div role="status" aria-label="Loading title">
+      <div className="aspect-video animate-pulse bg-[#232323]" />
+      <div className="space-y-4 px-4 py-8 md:px-12">
+        <div className="h-4 w-56 animate-pulse rounded bg-white/10" />
+        <div className="h-20 w-full max-w-xl animate-pulse rounded bg-white/[0.07]" />
       </div>
     </div>
   );
 }
 
-interface DetailViewProps {
-  type: MediaType;
-  id: string;
-  data: MediaDetails;
-  logo: string | null;
+/** Comma-separated links or words after a grey label. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return <p className="text-sm leading-relaxed"><span className="text-[#777]">{label}: </span>{children}</p>;
 }
 
-function DetailView({ type, id, data, logo }: DetailViewProps) {
+function People({ people }: { people: { id: number; name: string }[] }) {
+  return people.map((person, i) => (
+    <span key={person.id}>{i > 0 && ', '}<Link to={`/person/${person.id}`} className="hover:underline">{person.name}</Link></span>
+  ));
+}
+
+function DetailView({ type, id, data, logo }: DetailProps & { data: MediaDetails; logo: string | null }) {
   const isTv = type === 'tv';
   const title = getTitle(data);
-  const [tab, setTab] = useState<DetailTab>(isTv ? 'episodes' : 'more');
-  const [expanded, setExpanded] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   const [trailerAllowed] = useState(canPlayTrailer);
+  const [video, setVideo] = useState<Video | null>(null);
   const { inList, toggle } = useListToggle(data, type);
   const markWatched = useMarkWatched();
   const { continueWatching } = useUserLists();
-  useDocumentTitle(title);
-
-  const { scrollY } = useScroll();
-  const dim = useTransform(scrollY, [100, 700], [0, 0.75]);
+  useDocumentTitle(title, true);
 
   const releaseDate = data.release_date || data.first_air_date;
   const upcoming = isUpcoming(releaseDate);
   const seasons = (data.seasons || []).filter((season) => season.season_number > 0);
-  const progress = continueWatching.find((item) => item.type === type && Number(item.tmdbId) === data.id);
-  const firstSeason = seasons[0]?.season_number ?? 1;
-  const season = progress?.season || firstSeason;
+  const current = continueWatching.find((item) => item.type === type && Number(item.tmdbId) === data.id);
+  const season = current?.season || (seasons[0]?.season_number ?? 1);
+  const episode = current?.episode || 1;
+  const saved = useProgressStore((state) => state.progress[progressKey(type, data.id, season, episode)]);
+  const resumeTime = current && getResumeTime(type, saved);
 
-  const trailers = (data.videos?.results || []).filter((video) => video.site === 'YouTube' && video.type === 'Trailer');
-  const trailer = trailers.find((video) => video.official) || trailers[0];
-
+  const trailer = getTrailer(data);
   const similar = data.recommendations?.results?.length ? data.recommendations.results : data.similar?.results || [];
-  const seasonCount = data.number_of_seasons || 0;
-  const facts = [
-    getYear(data),
-    isTv ? seasonCount > 0 && `${seasonCount} ${seasonCount === 1 ? 'season' : 'seasons'}` : formatRuntime(data.runtime),
-    data.genres?.slice(0, 3).map((genre) => genre.name).join(', '),
-  ].filter(Boolean);
+  const cast = data.credits?.cast || [];
+  const makers = isTv ? data.created_by || [] : (data.credits?.crew || []).filter((person) => person.job === 'Director');
+  const makersLabel = isTv ? (makers.length > 1 ? 'Creators' : 'Creator') : (makers.length > 1 ? 'Directors' : 'Director');
+  const age = getAgeRating(data);
 
-  const tabs: DetailTab[] = isTv ? ['episodes', 'more', 'details'] : ['more', 'details'];
-  const longOverview = data.overview.length > 180;
+  const genres = data.genres?.map((genre, i) => (
+    <span key={genre.id}>{i > 0 && ', '}<Link to={`/${isTv ? 'tv' : 'movies'}?genre=${genre.id}`} className="hover:underline">{genre.name}</Link></span>
+  ));
 
   return (
-    <div className="pb-20">
-      <section className="relative flex min-h-[78svh] flex-col justify-end overflow-hidden px-4 pb-10 pt-24 md:min-h-[88svh] md:px-12 md:pb-14">
-        <div className="absolute inset-0">
-          {data.backdrop_path && (
-            <motion.img
-              src={getImageUrl(data.backdrop_path, 'w1280')}
-              srcSet={`${getImageUrl(data.backdrop_path, 'w1280')} 1280w, ${getImageUrl(data.backdrop_path, 'original')} 3840w`}
-              sizes="100vw"
-              alt=""
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.6 }}
-              className="h-[calc(100%-2px)] w-full object-cover object-[center_20%]"
-            />
-          )}
-          {trailer && trailerAllowed && <TrailerBackdrop videoKey={trailer.key} />}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/80 via-black/25 to-transparent" />
-          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,#141414_0%,rgba(20,20,20,0.7)_30%,transparent_70%)]" />
-          <motion.div style={{ opacity: dim }} className="pointer-events-none absolute inset-0 bg-[#141414]" />
-        </div>
+    <div className="pb-14">
+      <div className="relative aspect-[4/3] sm:aspect-video">
+        {data.backdrop_path && (
+          <img
+            src={getImageUrl(data.backdrop_path, 'w1280')}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover object-top"
+          />
+        )}
+        {trailer && trailerAllowed && <TrailerBackdrop videoKey={trailer.key} paused={!!video} soundClassName="bottom-[8%] right-12" />}
+        <div className="pointer-events-none absolute inset-x-0 -bottom-px top-0 bg-[linear-gradient(to_top,#181818_2%,transparent_55%)]" />
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-          className="relative z-10 max-w-2xl"
-        >
-          <h1>
+        <div className="absolute inset-x-4 bottom-[5%] z-10 md:inset-x-12">
+          <h1 className="max-w-[75%] md:max-w-[45%]">
             {logo && !logoFailed ? (
-              <img
-                src={logo}
-                alt={title}
-                onError={() => setLogoFailed(true)}
-                className="max-h-[110px] max-w-[260px] object-contain object-left-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)] md:max-h-[190px] md:max-w-[440px]"
-              />
+              <img src={logo} alt={title} onError={() => setLogoFailed(true)} className="max-h-[90px] max-w-full object-contain object-left-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)] md:max-h-[150px]" />
             ) : (
-              <span className="block text-balance font-cinematic text-5xl leading-none drop-shadow-2xl md:text-7xl">{title}</span>
+              <span className="block text-balance font-cinematic text-4xl leading-none drop-shadow-2xl md:text-5xl">{title}</span>
             )}
           </h1>
 
-          <p className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-white/90 md:text-base">
-            {data.vote_average > 0 && !upcoming && (
-              <span className="flex items-center gap-1 text-[#46d369]">
-                <Star size={15} fill="currentColor" aria-hidden />
-                <span className="sr-only">Rated </span>{data.vote_average.toFixed(1)}
-              </span>
-            )}
-            {facts.map((fact, i) => (
-              <span key={i}>
-                {(i > 0 || (data.vote_average > 0 && !upcoming)) && <span className="mr-2 text-white/40" aria-hidden>•</span>}
-                {fact}
-              </span>
-            ))}
-          </p>
-
-          {data.overview && (
-            <>
-              <p className={cn('mt-4 max-w-xl text-sm leading-relaxed text-white/90 md:text-lg', !expanded && 'line-clamp-3')}>
-                {data.overview}
-              </p>
-              {longOverview && (
-                <button
-                  type="button"
-                  onClick={() => setExpanded(!expanded)}
-                  aria-expanded={expanded}
-                  className="mt-1 py-1 text-sm font-bold text-white/70 transition-colors hover:text-white"
-                >
-                  {expanded ? 'Show less' : 'Read more'}
-                </button>
-              )}
-            </>
+          {saved && resumeTime !== undefined && (
+            <div className="mt-4 flex max-w-sm items-center gap-3 text-xs text-white/75">
+              <span className="h-[3px] flex-1 bg-white/30"><span className="block h-full bg-[#E50914]" style={{ width: `${Math.min(100, saved.time / saved.duration * 100)}%` }} /></span>
+              {Math.round(saved.time / 60)} of {Math.round(saved.duration / 60)}m
+            </div>
           )}
 
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
             {upcoming ? (
               <span className="btn border border-white/20 bg-black/50">
                 <Calendar size={20} aria-hidden />
                 <span>{formatDate(releaseDate)}<Countdown date={releaseDate!} /></span>
               </span>
             ) : (
-              <Link to={getWatchPath(type, id, season, progress?.episode || 1)} className="btn btn-primary">
+              <Link to={getWatchPath(type, id, season, episode)} className="btn btn-primary">
                 <Play size={22} fill="currentColor" />
-                {!progress ? 'Play' : isTv ? `Resume S${season} E${progress.episode || 1}` : 'Resume'}
+                {!current ? 'Play' : isTv ? `Resume S${season} E${episode}` : 'Resume'}
               </Link>
             )}
-            <button type="button" onClick={toggle} aria-pressed={inList} className="btn btn-secondary">
-              {inList ? <Check size={22} /> : <Plus size={22} />} My List
+            <button type="button" onClick={toggle} className="btn-round" title={inList ? 'Remove from My List' : 'Add to My List'} aria-label={inList ? 'Remove from My List' : 'Add to My List'}>
+              {inList ? <Check size={20} /> : <Plus size={20} />}
             </button>
-            {progress && (
-              <button type="button" onClick={() => markWatched(data.id, type, title)} className="btn btn-secondary">
-                <CheckCheck size={22} /> {isTv ? 'Mark series as watched' : 'Mark as watched'}
+            {current && (
+              <button type="button" onClick={() => markWatched(data.id, type, title)} className="btn-round" title={isTv ? 'Mark series as watched' : 'Mark as watched'} aria-label={isTv ? 'Mark series as watched' : 'Mark as watched'}>
+                <CheckCheck size={20} />
               </button>
             )}
           </div>
-        </motion.div>
-      </section>
-
-      <div className="px-4 md:px-12">
-        <div role="tablist" className="no-scrollbar mb-8 flex gap-6 overflow-x-auto border-b border-white/15 md:gap-8">
-          {tabs.map((item) => (
-            <button
-              type="button"
-              role="tab"
-              key={item}
-              id={`tab-${item}`}
-              aria-controls="detail-panel"
-              aria-selected={tab === item}
-              onClick={() => setTab(item)}
-              className="tab"
-            >
-              {TAB_LABELS[item]}
-            </button>
-          ))}
         </div>
-
-        <motion.div
-          key={tab}
-          id="detail-panel"
-          role="tabpanel"
-          aria-labelledby={`tab-${tab}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.25 }}
-          className="min-h-[40vh]"
-        >
-          {tab === 'episodes' && (
-            <EpisodeList tvId={id} seasons={seasons} initialSeason={season} fallbackImage={data.backdrop_path} />
-          )}
-          {tab === 'more' && (similar.length > 0 ? (
-            <div className={GRID_CLASS}>
-              {similar.slice(0, 20).map((item) => <MediaCard key={item.id} item={item} type={item.media_type || type} fluid />)}
-            </div>
-          ) : (
-            <p className="py-10 text-white/60">No similar titles found.</p>
-          ))}
-          {tab === 'details' && <DetailsTab data={data} type={type} />}
-        </motion.div>
       </div>
 
-      {data.belongs_to_collection && (
-        <div className="mt-14">
-          <CollectionRow collectionId={data.belongs_to_collection.id} currentId={data.id} />
+      <div className="px-4 md:px-12">
+        <div className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-[2fr_1fr]">
+          <div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Facts data={data} type={type} className="text-base" />
+              {!isTv && !upcoming && !!data.runtime && <EndsAt minutes={data.runtime - (resumeTime || 0) / 60} />}
+            </div>
+            {data.overview && <p className="mt-4 text-sm leading-relaxed md:text-base">{data.overview}</p>}
+          </div>
+          <div className="space-y-2">
+            {cast.length > 0 && <Fact label="Cast"><People people={cast.slice(0, 4)} /></Fact>}
+            {data.genres?.length > 0 && <Fact label="Genres">{genres}</Fact>}
+            {makers.length > 0 && <Fact label={makersLabel}><People people={makers} /></Fact>}
+          </div>
         </div>
-      )}
+
+        {isTv && <EpisodeList tvId={id} seasons={seasons} initialSeason={season} currentEpisode={current ? episode : undefined} fallbackImage={data.backdrop_path} />}
+        {data.belongs_to_collection && <CollectionGrid collectionId={data.belongs_to_collection.id} currentId={data.id} />}
+        <SimilarGrid title="More Like This" items={similar} type={type} />
+        <Trailers videos={getVideos(data)} onPlay={setVideo} />
+        <CastList cast={cast} />
+
+        <section>
+          <h2 className={SECTION_TITLE}>About <span className="font-black">{title}</span></h2>
+          <div className="space-y-1.5">
+            {makers.length > 0 && <Fact label={makersLabel}><People people={makers} /></Fact>}
+            {data.genres?.length > 0 && <Fact label="Genres">{genres}</Fact>}
+            {releaseDate && <Fact label={isTv ? 'First aired' : 'Released'}>{formatDate(releaseDate)}</Fact>}
+            {data.status && <Fact label="Status">{data.status}</Fact>}
+            {age && <Fact label="Age rating"><span className="border border-white/40 px-1.5 text-xs">{age}</span></Fact>}
+          </div>
+        </section>
+      </div>
+
+      {video && <VideoDialog video={video} onClose={() => setVideo(null)} />}
     </div>
   );
 }
 
-/** " · in 12 days", refreshed every minute. */
-function Countdown({ date }: { date: string }) {
+/** When the movie would be over if started now. */
+function EndsAt({ minutes }: { minutes: number }) {
+  useEveryMinute();
+  const end = new Date(Date.now() + minutes * 60_000);
+  return <span className="text-sm text-white/60">Ends at {end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>;
+}
+
+function useEveryMinute() {
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => tick((n) => n + 1), 60_000);
     return () => clearInterval(timer);
   }, []);
+}
+
+/** " · in 12 days", refreshed every minute. */
+function Countdown({ date }: { date: string }) {
+  useEveryMinute();
 
   const release = parseDate(date);
   const days = release ? Math.ceil((release.getTime() - Date.now()) / 86_400_000) : 0;

@@ -1,5 +1,22 @@
 # Cineflex — Change Log
 
+## [2027-01-01] — Netflix-style redesign and discovery (3.0.0)
+### Changes Made:
+- New look: full-width banner with trailer, cards with the title on the artwork, cards that tilt and shine on hover with the name, actions and a trailer on the picture, and titles that open on top of the page.
+- Top 10 Today row, and a page for each streaming service (US catalogue).
+- Shows, Movies, Anime and service pages filter by genre, year, service and country, and sort by rating or date.
+- New Anime page with shows and movies.
+- Title pages show age rating, when a movie would end, trailers and clips, and a cast that links to each person's other titles.
+- Phones: bottom navigation bar and poster cards.
+- Installable as an app. Bell for new episodes. Surprise Me, Donate and history moved to the menu at the top right.
+
+### Known Issues / Left To Do:
+- An installed app on iPhone or Mac keeps its own list and history; move them with a backup file.
+- Title artwork comes from TMDB volunteers, so a few cards show a tagline instead of the title.
+
+### Branch:
+- feat/discovery
+
 ## [2027-01-01] — Mark as Watched (2.7.1)
 ### Changes Made:
 - Continue Watching cards and title pages have a "Mark as watched" button, with undo. It covers VidSrc.me and SuperEmbed, which report no position.
